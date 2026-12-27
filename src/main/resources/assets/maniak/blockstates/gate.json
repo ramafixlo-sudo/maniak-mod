@@ -1,0 +1,10 @@
+{
+ "variants": {
+  "open=false": {
+   "model": "maniak:gate"
+  },
+  "open=true": {
+   "model": "maniak:gate"
+  }
+ }
+}

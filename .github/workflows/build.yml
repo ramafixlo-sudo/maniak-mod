@@ -1,0 +1,26 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  jar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Download Forge MDK
+        run: |
+          curl -fL -o mdk.zip https://maven.minecraftforge.net/net/minecraftforge/forge/1.12.2-14.23.5.2860/forge-1.12.2-14.23.5.2860-mdk.zip
+          unzip -q mdk.zip -d mdk
+          rm -rf mdk/src
+          cp -r src mdk/src
+      - name: Build
+        working-directory: mdk
+        run: |
+          chmod +x gradlew
+          ./gradlew setupCiWorkspace build --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: maniak-jar
+          path: mdk/build/libs/*.jar

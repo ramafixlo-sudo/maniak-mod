@@ -1,0 +1,8 @@
+{
+ "parent": "block/orientable",
+ "textures": {
+  "front": "maniak:blocks/generator_off",
+  "side": "maniak:blocks/machine_side",
+  "top": "maniak:blocks/machine_top"
+ }
+}

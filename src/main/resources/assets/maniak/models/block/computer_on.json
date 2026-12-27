@@ -1,0 +1,8 @@
+{
+ "parent": "block/orientable",
+ "textures": {
+  "front": "maniak:blocks/computer_on",
+  "side": "maniak:blocks/machine_side",
+  "top": "maniak:blocks/machine_top"
+ }
+}

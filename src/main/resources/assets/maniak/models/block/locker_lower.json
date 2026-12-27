@@ -1,0 +1,8 @@
+{
+ "parent": "block/orientable",
+ "textures": {
+  "front": "maniak:blocks/locker_lower",
+  "side": "maniak:blocks/locker_side",
+  "top": "maniak:blocks/locker_side"
+ }
+}

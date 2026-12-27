@@ -1,0 +1,24 @@
+itemGroup.maniak=Maniak
+tile.maniak.generator.name=Генератор
+tile.maniak.computer.name=Компьютер
+tile.maniak.locker.name=Шкафчик
+tile.maniak.gate.name=Ворота
+item.maniak.gate_placer.name=Ворота 5x5
+item.maniak.panel.name=Панель управления
+item.maniak.stunner.name=Шокер
+item.maniak.toolbox.name=Ящик инструментов
+item.maniak.hackchip.name=Чип взлома
+
+maniak.msg.locked=Сначала почините все генераторы!
+maniak.msg.occupied=Шкафчик занят
+maniak.msg.nospace=Нужен свободный проём 5x5
+maniak.msg.stunned=Вас оглушили!
+maniak.hud.generators=Починено генераторов: %s / %s
+maniak.hud.computers=Взломано ПК: %s / %s
+maniak.hud.pc=%s ПК
+maniak.hud.repairing=Починка: %s%%
+maniak.hud.hacking=Взлом: %s%%
+maniak.tab.alive=ЖИВЫЕ (%s)
+maniak.tab.dead=МЁРТВЫЕ (%s)
+maniak.panel.title=Панель Maniak
+maniak.panel.reset=Сбросить прогресс
