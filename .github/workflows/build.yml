@@ -38,9 +38,9 @@ jobs:
           pid=$!
           exec 3> in
           for i in $(seq 1 60); do sleep 5; grep -q 'Done (' server.log && break; kill -0 $pid || break; done
-          y=100
+          y=5
           for b in generator computer locker gate loot_spawn maniac_spawn vent vent_hidden; do
-            echo "setblock 0 $y 0 maniak:$b" >&3; y=$((y+3))
+            echo "setblock ~ ~$y ~ maniak:$b" >&3; y=$((y+3))
           done
           echo "maniaktask start" >&3
           echo "scoreboard teams list" >&3
