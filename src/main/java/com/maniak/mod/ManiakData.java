@@ -1,5 +1,6 @@
 package com.maniak.mod;
 
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.math.BlockPos;
@@ -21,6 +22,7 @@ public class ManiakData extends WorldSavedData {
     public static class Machine {
         public boolean computer;
         public double progress;
+        public int used; // bit per minigame already shown here
         public int solved; // minigames passed (0..3)
         public int fuel;
 
@@ -40,6 +42,8 @@ public class ManiakData extends WorldSavedData {
         public long owned; // bit per Cosmetics id
         public final int[] worn = new int[Cosmetics.SLOTS]; // Cosmetics id + 1, 0 = empty
         public int spent; // wins spent in the shop
+        public int downs = ManiakConfig.knockdowns; // times the player may still be knocked down
+        public final int[] upgrades = new int[3]; // medic, engineer, runner
     }
 
     public final Map<BlockPos, Machine> machines = new LinkedHashMap<BlockPos, Machine>();
@@ -47,6 +51,8 @@ public class ManiakData extends WorldSavedData {
     public final Set<BlockPos> loot = new LinkedHashSet<BlockPos>();
     public final Set<BlockPos> spawns = new LinkedHashSet<BlockPos>();
     public final Map<UUID, Rec> players = new HashMap<UUID, Rec>();
+    /** Loot spots set up for one particular item. */
+    public final Map<BlockPos, ItemStack> lootItems = new HashMap<BlockPos, ItemStack>();
     public boolean tasks;
 
     public ManiakData() {
@@ -134,6 +140,7 @@ public class ManiakData extends WorldSavedData {
             m.progress = c.getDouble("progress");
             m.solved = c.getInteger("solved");
             m.fuel = c.getInteger("fuel");
+            m.used = c.getInteger("used");
             machines.put(BlockPos.fromLong(c.getLong("pos")), m);
         }
         readSet(tag, "gates", gates);
@@ -150,8 +157,17 @@ public class ManiakData extends WorldSavedData {
             r.spent = c.getInteger("spent");
             int[] worn = c.getIntArray("worn");
             System.arraycopy(worn, 0, r.worn, 0, Math.min(worn.length, r.worn.length));
+            if (c.hasKey("downs")) r.downs = c.getInteger("downs");
+            int[] up = c.getIntArray("upgrades");
+            System.arraycopy(up, 0, r.upgrades, 0, Math.min(up.length, r.upgrades.length));
         }
         tasks = tag.getBoolean("tasks");
+        lootItems.clear();
+        NBTTagList li = tag.getTagList("lootItems", 10);
+        for (int i = 0; i < li.tagCount(); i++) {
+            NBTTagCompound c = li.getCompoundTagAt(i);
+            lootItems.put(BlockPos.fromLong(c.getLong("pos")), new ItemStack(c.getCompoundTag("item")));
+        }
     }
 
     @Override
@@ -164,6 +180,7 @@ public class ManiakData extends WorldSavedData {
             c.setDouble("progress", e.getValue().progress);
             c.setInteger("solved", e.getValue().solved);
             c.setInteger("fuel", e.getValue().fuel);
+            c.setInteger("used", e.getValue().used);
             list.appendTag(c);
         }
         tag.setTag("machines", list);
@@ -180,10 +197,20 @@ public class ManiakData extends WorldSavedData {
             c.setLong("owned", e.getValue().owned);
             c.setInteger("spent", e.getValue().spent);
             c.setIntArray("worn", e.getValue().worn.clone());
+            c.setInteger("downs", e.getValue().downs);
+            c.setIntArray("upgrades", e.getValue().upgrades.clone());
             p.appendTag(c);
         }
         tag.setTag("players", p);
         tag.setBoolean("tasks", tasks);
+        NBTTagList li = new NBTTagList();
+        for (Map.Entry<BlockPos, ItemStack> e : lootItems.entrySet()) {
+            NBTTagCompound c = new NBTTagCompound();
+            c.setLong("pos", e.getKey().toLong());
+            c.setTag("item", e.getValue().writeToNBT(new NBTTagCompound()));
+            li.appendTag(c);
+        }
+        tag.setTag("lootItems", li);
         return tag;
     }
 }

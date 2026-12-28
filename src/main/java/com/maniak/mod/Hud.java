@@ -112,6 +112,7 @@ public class Hud {
     private static void vitals(FontRenderer font, PacketState s, int w, int h) {
         int x = w / 2 - 91, y = h - 42;
         Gui.drawRect(x - 3, y - 4, x + 80, y + 11, 0x90000000);
+        font.drawStringWithShadow(I18n.format("maniak.hud.downs", s.downs), x, y - 14, s.downs > 0 ? 0xFFFFFF : 0xFF5555);
         for (int i = 0; i < ManiakConfig.lives; i++) {
             GlStateManager.pushMatrix();
             GlStateManager.translate(x + i * 16, y - 2, 0);
@@ -158,6 +159,9 @@ public class Hud {
                 String name = p.dead ? "\u2620 \u00a7m" + p.name : p.downed ? "\u26a0 " + p.name : p.name;
                 font.drawStringWithShadow(name, x + 4, y + 2, p.dead ? 0xAAAAAA : 0xFFFFFF);
                 if (team == 1) {
+                    String downs = "\u25bc" + p.downs;
+                    font.drawStringWithShadow(downs, x + width - 12 * ManiakConfig.lives - 4 - font.getStringWidth(downs),
+                            y + 2, 0xFFD080);
                     for (int i = 0; i < ManiakConfig.lives; i++) {
                         heart(x + width - 12 * (ManiakConfig.lives - i), y + 2, !p.dead && i < p.lives);
                     }

@@ -6,13 +6,13 @@ import net.minecraft.client.entity.AbstractClientPlayer;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.block.model.ModelResourceLocation;
 import net.minecraft.client.renderer.entity.Render;
-import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.client.renderer.entity.RenderPlayer;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
+import net.minecraft.util.EnumHand;
 import net.minecraft.util.MovementInput;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.AxisAlignedBB;
@@ -27,12 +27,15 @@ import net.minecraftforge.client.model.ModelLoader;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
 import net.minecraftforge.fml.client.registry.RenderingRegistry;
+import net.minecraftforge.fml.common.Loader;
 import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.InputEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.common.network.FMLNetworkEvent;
 import org.lwjgl.input.Keyboard;
+
+import java.lang.reflect.Method;
 
 public class ClientProxy extends CommonProxy {
     static PacketState state = new PacketState();
@@ -42,10 +45,15 @@ public class ClientProxy extends CommonProxy {
     /** Dropped item under the crosshair. */
     static EntityItem aimed;
 
-    private final KeyBinding winsKey = new KeyBinding("key.maniak.shop", Keyboard.KEY_K, "Maniak");
+    private final KeyBinding shopKey = new KeyBinding("key.maniak.shop", Keyboard.KEY_K, "Maniak");
     private final KeyBinding wardrobeKey = new KeyBinding("key.maniak.wardrobe", Keyboard.KEY_G, "Maniak");
     private final KeyBinding crawlKey = new KeyBinding("key.maniak.crawl", Keyboard.KEY_Z, "Maniak");
-    private boolean rotated;
+    private final KeyBinding attackKey = new KeyBinding("key.maniak.attack", Keyboard.KEY_R, "Maniak");
+
+    /** Own player model, used when another mod would hide our poses or cosmetics. */
+    private RenderBody normal, slim;
+    private boolean pushed;
+    private static Method emoteCapability, emote;
 
     @Override
     public void preInit() {
@@ -63,15 +71,18 @@ public class ClientProxy extends CommonProxy {
             }
         });
         RenderingRegistry.registerEntityRenderingHandler(EntityItem.class, RenderDropped::new);
+        RenderingRegistry.registerEntityRenderingHandler(EntityBot.class, manager -> new RenderBody(manager, false));
     }
 
     @Override
     public void init() {
-        ClientRegistry.registerKeyBinding(winsKey);
+        ClientRegistry.registerKeyBinding(shopKey);
         ClientRegistry.registerKeyBinding(wardrobeKey);
         ClientRegistry.registerKeyBinding(crawlKey);
+        ClientRegistry.registerKeyBinding(attackKey);
+        ClientRegistry.bindTileEntitySpecialRenderer(TileGate.class, new RenderGate());
         for (RenderPlayer render : Minecraft.getMinecraft().getRenderManager().getSkinMap().values()) {
-            render.addLayer(new LayerAccessories(render));
+            render.addLayer(new LayerAccessories(render, render.getMainModel()));
         }
     }
 
@@ -175,9 +186,17 @@ public class ClientProxy extends CommonProxy {
 
     @SubscribeEvent
     public void key(InputEvent.KeyInputEvent e) {
-        if (winsKey.isPressed()) Minecraft.getMinecraft().displayGuiScreen(new ShopScreens.Store());
-        if (wardrobeKey.isPressed()) Minecraft.getMinecraft().displayGuiScreen(new ShopScreens.Wardrobe());
+        Minecraft mc = Minecraft.getMinecraft();
+        if (shopKey.isPressed()) mc.displayGuiScreen(new ShopScreens.Store());
+        if (wardrobeKey.isPressed()) mc.displayGuiScreen(new ShopScreens.Wardrobe());
         if (crawlKey.isPressed()) ManiakMod.net.sendToServer(new PacketAction(PacketAction.CRAWL, 0));
+        if (attackKey.isPressed() && mc.player != null) {
+            PacketState.Entry me = state.entry(mc.player.getName());
+            if (me != null && me.team == 0) {
+                mc.player.swingArm(EnumHand.MAIN_HAND);
+                ManiakMod.net.sendToServer(new PacketAction(PacketAction.ATTACK, 0));
+            }
+        }
     }
 
     @SubscribeEvent
@@ -198,47 +217,91 @@ public class ClientProxy extends CommonProxy {
         }
     }
 
-    /** Camera sway while crawling. */
+    /** Camera sway: gentle when walking, stronger when running, widest when crawling. */
     @SubscribeEvent
     public void camera(EntityViewRenderEvent.CameraSetup e) {
         Entity view = e.getEntity();
-        if (view instanceof EntityPlayer && isCrawling((EntityPlayer) view)) {
-            EntityPlayer p = (EntityPlayer) view;
-            e.setRoll(e.getRoll() + (float) Math.sin(p.distanceWalkedModified * 5) * 4F);
+        if (!(view instanceof EntityPlayer) || Minecraft.getMinecraft().gameSettings.thirdPersonView != 0) return;
+        EntityPlayer p = (EntityPlayer) view;
+        PacketState.Entry entry = state.entry(p.getName());
+        if (entry == null || entry.team > 1 || p.isSpectator() || p.isRiding()) return;
+        boolean crawl = entry.crawl;
+        double distance = p.prevDistanceWalkedModified
+                + (p.distanceWalkedModified - p.prevDistanceWalkedModified) * e.getRenderPartialTicks();
+        float amount = p.prevLimbSwingAmount + (p.limbSwingAmount - p.prevLimbSwingAmount) * (float) e.getRenderPartialTicks();
+        float strength = crawl ? 4F : p.isSprinting() ? 2.5F : 1.2F;
+        float moving = Math.min(1F, amount * (crawl ? 4F : 1.3F));
+        double wave = distance * (crawl ? 5 : Math.PI);
+        e.setRoll(e.getRoll() + (float) Math.sin(wave) * strength * moving);
+        e.setPitch(e.getPitch() + (float) Math.abs(Math.cos(wave)) * strength * 0.4F * moving);
+    }
+
+    private static boolean emoting(EntityPlayer player) {
+        try {
+            if (emoteCapability == null) {
+                emoteCapability = Class.forName("mchorse.emoticons.capabilities.cosmetic.Cosmetic")
+                        .getMethod("get", Entity.class);
+                emote = Class.forName("mchorse.emoticons.capabilities.cosmetic.ICosmetic").getMethod("getEmote");
+            }
+            Object capability = emoteCapability.invoke(null, player);
+            return capability != null && emote.invoke(capability) != null;
+        } catch (Exception e) {
+            return false;
         }
     }
 
-    /** Hidden players are not drawn; downed and crawling ones lie flat. */
-    @SubscribeEvent(priority = EventPriority.LOWEST)
+    /**
+     * Emoticons replaces the player model from this same event, so poses and cosmetics must be handled
+     * before it: we draw the player ourselves and cancel.
+     */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void renderPre(RenderPlayerEvent.Pre e) {
-        EntityPlayer p = e.getEntityPlayer();
+        AbstractClientPlayer p = (AbstractClientPlayer) e.getEntityPlayer();
         if (p.getRidingEntity() instanceof EntitySeat) {
             e.setCanceled(true);
             return;
         }
         PacketState.Entry entry = state.entry(p.getName());
+        boolean morphed = entry != null && entry.morphed;
         boolean prone = entry != null && (entry.downed || entry.crawl);
-        float sink = WorldFx.sink(p.getEntityId());
-        rotated = prone || sink > 0;
-        if (!rotated) return;
-        GlStateManager.pushMatrix();
-        GlStateManager.translate(e.getX(), e.getY() - sink, e.getZ());
-        if (prone) {
-            float yaw = ((AbstractClientPlayer) p).renderYawOffset;
-            GlStateManager.translate(0, 0.25, 0);
-            GlStateManager.rotate(-yaw, 0, 1, 0);
-            GlStateManager.rotate(90, 1, 0, 0);
-            GlStateManager.translate(0, -0.9, 0);
-            GlStateManager.rotate(yaw, 0, 1, 0);
+        float depth = WorldFx.depth(p.getEntityId());
+        boolean dressed = false;
+        if (entry != null && entry.team != 0 && ManiakConfig.ownModelForCosmetics && Loader.isModLoaded("emoticons")) {
+            for (int worn : entry.worn) dressed |= worn > 0;
+            dressed = dressed && !emoting(p);
         }
-        GlStateManager.translate(-e.getX(), -e.getY(), -e.getZ());
+        if (!prone && depth <= 0 && !dressed) return;
+
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(0, -depth, 0);
+        if (!morphed && !p.isSpectator()) {
+            if (normal == null) {
+                normal = new RenderBody(Minecraft.getMinecraft().getRenderManager(), false);
+                slim = new RenderBody(Minecraft.getMinecraft().getRenderManager(), true);
+            }
+            RenderBody body = "slim".equals(p.getSkinType()) ? slim : normal;
+            body.doRender(p, e.getX(), e.getY(), e.getZ(), p.rotationYaw, e.getPartialRenderTick());
+            GlStateManager.popMatrix();
+            e.setCanceled(true);
+        } else {
+            // a morph draws itself; we only shift it
+            pushed = true;
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    public void renderCanceled(RenderPlayerEvent.Pre e) {
+        if (pushed && e.isCanceled()) {
+            GlStateManager.popMatrix();
+            pushed = false;
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void renderPost(RenderPlayerEvent.Post e) {
-        if (rotated) {
+        if (pushed) {
             GlStateManager.popMatrix();
-            rotated = false;
+            pushed = false;
         }
     }
 }

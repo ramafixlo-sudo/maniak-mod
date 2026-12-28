@@ -29,7 +29,9 @@ public class ItemGate extends Item {
         }
         for (int w = -2; w <= 2; w++) {
             for (int h = 0; h < 5; h++) {
-                world.setBlockState(base.offset(right, w).up(h), ManiakMod.gate.getDefaultState(), 3);
+                world.setBlockState(base.offset(right, w).up(h), ManiakMod.gate.getDefaultState()
+                        .withProperty(BlockGate.MASTER, w == 0 && h == 0)
+                        .withProperty(BlockGate.XAXIS, right.getAxis() == EnumFacing.Axis.X), 3);
             }
         }
         return EnumActionResult.SUCCESS;

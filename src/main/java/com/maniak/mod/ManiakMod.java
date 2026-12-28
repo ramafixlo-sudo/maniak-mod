@@ -14,12 +14,13 @@ import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.network.NetworkRegistry;
+import net.minecraftforge.fml.common.registry.GameRegistry;
 import net.minecraftforge.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import net.minecraftforge.fml.common.registry.EntityEntry;
 import net.minecraftforge.fml.common.registry.EntityEntryBuilder;
 import net.minecraftforge.fml.relauncher.Side;
 
-@Mod(modid = ManiakMod.ID, name = "Maniak", version = "3.0")
+@Mod(modid = ManiakMod.ID, name = "Maniak", version = "4.0")
 @Mod.EventBusSubscriber(modid = ManiakMod.ID)
 public class ManiakMod {
     public static final String ID = "maniak";
@@ -60,6 +61,8 @@ public class ManiakMod {
     public static final Item mask = use(ItemUse.Kind.MASK);
     public static final Item backpack = use(ItemUse.Kind.BACKPACK);
     public static final Item headlamp = use(ItemUse.Kind.HEADLAMP);
+    public static final Item cleaver = named(new ItemBoost(), "cleaver");
+    public static final Item reaper = use(ItemUse.Kind.REAPER);
 
     static Block[] itemBlocks() {
         return new Block[]{generator, computer, locker, lootSpawn, maniacSpawn, vent, ventHidden};
@@ -67,7 +70,7 @@ public class ManiakMod {
 
     static Item[] plainItems() {
         return new Item[]{gatePlacer, panel, stunner, toolbox, hackchip, canister, bandage, medkit, cross,
-                phase, scream, horns, mask, backpack, headlamp};
+                phase, scream, horns, mask, backpack, headlamp, cleaver, reaper};
     }
 
     private static Item use(ItemUse.Kind kind) {
@@ -88,6 +91,7 @@ public class ManiakMod {
         net.registerMessage(PacketState.Handler.class, PacketState.class, 0, Side.CLIENT);
         net.registerMessage(PacketAction.Handler.class, PacketAction.class, 1, Side.SERVER);
         net.registerMessage(PacketEffect.Handler.class, PacketEffect.class, 2, Side.CLIENT);
+        GameRegistry.registerTileEntity(TileGate.class, new ResourceLocation(ID, "gate"));
         proxy.preInit();
     }
 
@@ -99,6 +103,7 @@ public class ManiakMod {
     @Mod.EventHandler
     public void serverStarting(FMLServerStartingEvent event) {
         event.registerServerCommand(new CommandTask());
+        event.registerServerCommand(new CommandBot());
         GameEvents.setup(event.getServer());
     }
 
@@ -123,6 +128,12 @@ public class ManiakMod {
                 .id(new ResourceLocation(ID, "seat"), 0)
                 .name(ID + ".seat")
                 .tracker(64, 1, false)
+                .build());
+        e.getRegistry().register(EntityEntryBuilder.create()
+                .entity(EntityBot.class)
+                .id(new ResourceLocation(ID, "bot"), 1)
+                .name(ID + ".bot")
+                .tracker(64, 3, true)
                 .build());
     }
 }

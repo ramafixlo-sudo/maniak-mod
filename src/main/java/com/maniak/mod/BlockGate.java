@@ -7,6 +7,7 @@ import net.minecraft.block.properties.PropertyBool;
 import net.minecraft.block.state.BlockStateContainer;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumBlockRenderType;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.AxisAlignedBB;
@@ -14,15 +15,29 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
-/** One cell of the 5x5 gate. Open = invisible and passable. */
+/** One invisible cell of the 5x5 gate. The doors are drawn by the master cell. */
 public class BlockGate extends Block {
     public static final PropertyBool OPEN = PropertyBool.create("open");
+    public static final PropertyBool MASTER = PropertyBool.create("master");
+    /** True when the 5 wide side runs along X. */
+    public static final PropertyBool XAXIS = PropertyBool.create("xaxis");
 
     public BlockGate() {
         super(Material.IRON);
         setBlockUnbreakable();
         setResistance(6000000F);
-        setDefaultState(blockState.getBaseState().withProperty(OPEN, false));
+        setDefaultState(blockState.getBaseState().withProperty(OPEN, false).withProperty(MASTER, false)
+                .withProperty(XAXIS, true));
+    }
+
+    @Override
+    public boolean hasTileEntity(IBlockState state) {
+        return state.getValue(MASTER);
+    }
+
+    @Override
+    public TileEntity createTileEntity(World world, IBlockState state) {
+        return new TileGate();
     }
 
     @Override
@@ -70,7 +85,7 @@ public class BlockGate extends Block {
 
     @Override
     public EnumBlockRenderType getRenderType(IBlockState state) {
-        return state.getValue(OPEN) ? EnumBlockRenderType.INVISIBLE : EnumBlockRenderType.MODEL;
+        return EnumBlockRenderType.INVISIBLE;
     }
 
     @Override
@@ -85,16 +100,17 @@ public class BlockGate extends Block {
 
     @Override
     protected BlockStateContainer createBlockState() {
-        return new BlockStateContainer(this, new IProperty[]{OPEN});
+        return new BlockStateContainer(this, new IProperty[]{OPEN, MASTER, XAXIS});
     }
 
     @Override
     public int getMetaFromState(IBlockState state) {
-        return state.getValue(OPEN) ? 1 : 0;
+        return (state.getValue(OPEN) ? 1 : 0) | (state.getValue(MASTER) ? 2 : 0) | (state.getValue(XAXIS) ? 4 : 0);
     }
 
     @Override
     public IBlockState getStateFromMeta(int meta) {
-        return getDefaultState().withProperty(OPEN, meta == 1);
+        return getDefaultState().withProperty(OPEN, (meta & 1) != 0).withProperty(MASTER, (meta & 2) != 0)
+                .withProperty(XAXIS, (meta & 4) != 0);
     }
 }

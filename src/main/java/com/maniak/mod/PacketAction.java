@@ -8,7 +8,8 @@ import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 /** Client -> server. */
 public class PacketAction implements IMessage {
-    public static final int RESET = 0, RESET_WINS = 1, PICKUP = 2, GAME = 3, CRAWL = 4, BUY = 5, EQUIP = 6;
+    public static final int RESET = 0, RESET_WINS = 1, PICKUP = 2, GAME = 3, CRAWL = 4, BUY = 5, EQUIP = 6, REFRESH_LOOT = 7,
+            REVIVE = 8, BOT_ADD = 9, BOT_REMOVE = 10, ATTACK = 11, BUY_ITEM = 12, UPGRADE = 13;
 
     private int action, value;
 
@@ -45,6 +46,13 @@ public class PacketAction implements IMessage {
                 if (m.action == CRAWL) GameEvents.toggleCrawl(player);
                 if (m.action == BUY) Shop.buy(player, m.value == 1);
                 if (m.action == EQUIP) Shop.equip(player, m.value);
+                if (m.action == BUY_ITEM) Shop.buyItem(player, m.value);
+                if (m.action == UPGRADE) Shop.upgrade(player, m.value);
+                if (m.action == ATTACK) GameEvents.maniacAttack(player);
+                if (m.action == REFRESH_LOOT && admin) GameEvents.refreshLoot(player);
+                if (m.action == REVIVE && admin) GameEvents.reviveAll(player.mcServer);
+                if (m.action == BOT_ADD && admin) GameEvents.addBot(player);
+                if (m.action == BOT_REMOVE && admin) GameEvents.removeBots(player.mcServer);
             });
             return null;
         }

@@ -52,6 +52,40 @@ public class Shop {
         p.world.playSound(null, p.getPosition(), SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 0.5F, 1.5F);
     }
 
+    /** Buys one chosen piece. */
+    public static void buyItem(EntityPlayerMP p, int id) {
+        if (denied(p) || id < 0 || id >= Cosmetics.ALL.size()) return;
+        ManiakData data = ManiakData.global();
+        ManiakData.Rec rec = data.rec(p.getUniqueID());
+        if ((rec.owned & (1L << id)) != 0) return;
+        int price = Cosmetics.ALL.get(id).clothing ? ManiakConfig.clothingPrice : ManiakConfig.accessoryPrice;
+        if (!pay(p, rec, price)) return;
+        rec.owned |= 1L << id;
+        data.markDirty();
+        GameEvents.send(p, -1, false);
+    }
+
+    /** 0 medic, 1 engineer, 2 runner; levels 0..10. */
+    public static void upgrade(EntityPlayerMP p, int which) {
+        if (denied(p) || which < 0 || which > 2) return;
+        ManiakData data = ManiakData.global();
+        ManiakData.Rec rec = data.rec(p.getUniqueID());
+        if (rec.upgrades[which] >= 10 || !pay(p, rec, ManiakConfig.upgradePrice)) return;
+        rec.upgrades[which]++;
+        data.markDirty();
+        GameEvents.send(p, -1, false);
+    }
+
+    private static boolean pay(EntityPlayerMP p, ManiakData.Rec rec, int price) {
+        if (balance(p) < price) {
+            p.sendStatusMessage(new TextComponentTranslation("maniak.msg.nowins"), true);
+            return false;
+        }
+        rec.spent += price;
+        p.world.playSound(null, p.getPosition(), SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 0.5F, 1.5F);
+        return true;
+    }
+
     /** Puts an owned piece on, or takes it off if already worn. */
     public static void equip(EntityPlayerMP p, int id) {
         if (denied(p) || id < 0 || id >= Cosmetics.ALL.size()) return;

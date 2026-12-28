@@ -13,7 +13,7 @@ import java.util.List;
 public class PacketState implements IMessage {
     public static class Entry {
         public String name;
-        public int team, lives;
+        public int team, lives, downs;
         public int[] worn = new int[Cosmetics.SLOTS];
         public boolean dead, downed, crawl, morphed;
     }
@@ -21,7 +21,8 @@ public class PacketState implements IMessage {
     public int genDone, genTotal, pcDone, pcTotal, lives, stamina, downSeconds;
     public float work = -1;
     public long owned;
-    public int balance;
+    public int balance, downs;
+    public int[] upgrades = new int[3];
     public boolean computer, playing, exhausted, frozen, tasks;
     public List<Entry> players = new ArrayList<Entry>();
     /** "name\nscore" */
@@ -44,6 +45,8 @@ public class PacketState implements IMessage {
         buf.writeFloat(work);
         buf.writeLong(owned);
         buf.writeInt(balance);
+        buf.writeInt(downs);
+        for (int u : upgrades) buf.writeInt(u);
         buf.writeBoolean(computer);
         buf.writeBoolean(playing);
         buf.writeBoolean(exhausted);
@@ -54,6 +57,7 @@ public class PacketState implements IMessage {
             ByteBufUtils.writeUTF8String(buf, e.name);
             buf.writeInt(e.team);
             buf.writeInt(e.lives);
+            buf.writeInt(e.downs);
             for (int id : e.worn) buf.writeInt(id);
             buf.writeBoolean(e.dead);
             buf.writeBoolean(e.downed);
@@ -76,6 +80,8 @@ public class PacketState implements IMessage {
         work = buf.readFloat();
         owned = buf.readLong();
         balance = buf.readInt();
+        downs = buf.readInt();
+        for (int i = 0; i < upgrades.length; i++) upgrades[i] = buf.readInt();
         computer = buf.readBoolean();
         playing = buf.readBoolean();
         exhausted = buf.readBoolean();
@@ -86,6 +92,7 @@ public class PacketState implements IMessage {
             e.name = ByteBufUtils.readUTF8String(buf);
             e.team = buf.readInt();
             e.lives = buf.readInt();
+            e.downs = buf.readInt();
             for (int slot = 0; slot < e.worn.length; slot++) e.worn[slot] = buf.readInt();
             e.dead = buf.readBoolean();
             e.downed = buf.readBoolean();

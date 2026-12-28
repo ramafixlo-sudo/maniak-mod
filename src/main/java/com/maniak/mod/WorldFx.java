@@ -42,7 +42,17 @@ public class WorldFx {
     }
 
     /** How deep the maniac's model has been dragged into the floor. */
-    static float sink(int entityId) {
+    static float depth(int entityId) {
+        for (Fx fx : list) {
+            // rising out of the hell pentagram
+            if (fx.packet.type == PacketEffect.HELL && fx.packet.value == entityId && fx.age() < 2200) {
+                return (1 - fx.age() / 2200F) * 2.1F;
+            }
+        }
+        return sink(entityId);
+    }
+
+    private static float sink(int entityId) {
         for (Fx fx : list) {
             if (fx.packet.type == PacketEffect.EXORCISE && fx.packet.value == entityId && fx.age() < EXORCISE_MS) {
                 return Math.max(0, (fx.age() - 1200) / (float) (EXORCISE_MS - 1200)) * 2.1F;
@@ -54,6 +64,15 @@ public class WorldFx {
     static void tick(Minecraft mc) {
         for (Iterator<Fx> it = list.iterator(); it.hasNext(); ) {
             Fx fx = it.next();
+            if (fx.packet.type == PacketEffect.GHOST) {
+                if (fx.age() > 600) it.remove();
+                else for (int i = 0; i < 12; i++) {
+                    mc.world.spawnParticle(i % 2 == 0 ? EnumParticleTypes.SPELL_WITCH : EnumParticleTypes.SMOKE_LARGE,
+                            fx.packet.x + mc.world.rand.nextGaussian() * 0.3, fx.packet.y + mc.world.rand.nextDouble() * 1.8,
+                            fx.packet.z + mc.world.rand.nextGaussian() * 0.3, 0, 0.05, 0);
+                }
+                continue;
+            }
             boolean hell = fx.packet.type == PacketEffect.HELL;
             if (fx.age() > (hell ? HELL_MS : EXORCISE_MS)) {
                 it.remove();
@@ -85,6 +104,7 @@ public class WorldFx {
         GlStateManager.disableCull();
         GlStateManager.enableBlend();
         for (Fx fx : list) {
+            if (fx.packet.type == PacketEffect.GHOST) continue;
             boolean hell = fx.packet.type == PacketEffect.HELL;
             double x = fx.packet.x - vx, y = fx.packet.y - vy + 0.04, z = fx.packet.z - vz;
             double spin = fx.age() / 900.0;

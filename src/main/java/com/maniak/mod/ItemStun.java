@@ -1,6 +1,9 @@
 package com.maniak.mod;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.init.SoundEvents;
+import net.minecraft.util.SoundCategory;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.MobEffects;
 import net.minecraft.item.Item;
@@ -22,8 +25,8 @@ public class ItemStun extends Item {
 
     @Override
     public boolean onLeftClickEntity(ItemStack stack, EntityPlayer player, Entity target) {
-        if (player.world.isRemote || !(target instanceof EntityPlayer)) return true;
-        EntityPlayer victim = (EntityPlayer) target;
+        if (player.world.isRemote || !(target instanceof EntityLivingBase)) return true;
+        EntityLivingBase victim = (EntityLivingBase) target;
         if (GameEvents.isManiac(player) || GameEvents.isDowned(player) || !GameEvents.isManiac(victim)) return true;
         if (stack.getMetadata() == 1) {
             player.sendStatusMessage(new TextComponentTranslation("maniak.msg.battery"), true);
@@ -32,7 +35,10 @@ public class ItemStun extends Item {
         int ticks = ManiakConfig.stunSeconds * 20;
         victim.addPotionEffect(new PotionEffect(MobEffects.BLINDNESS, ticks, 0, false, false));
         GameEvents.freeze(victim, ticks);
-        victim.sendStatusMessage(new TextComponentTranslation("maniak.msg.stunned"), true);
+        if (victim instanceof EntityPlayer) {
+            ((EntityPlayer) victim).sendStatusMessage(new TextComponentTranslation("maniak.msg.stunned"), true);
+        }
+        player.world.playSound(null, victim.getPosition(), SoundEvents.ENTITY_LIGHTNING_IMPACT, SoundCategory.PLAYERS, 0.8F, 1.6F);
         stack.setItemDamage(1);
         return true;
     }

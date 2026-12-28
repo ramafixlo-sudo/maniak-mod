@@ -1,21 +1,22 @@
 package com.maniak.mod;
 
-import net.minecraft.client.entity.AbstractClientPlayer;
+import net.minecraft.client.model.ModelBiped;
 import net.minecraft.client.model.ModelBox;
-import net.minecraft.client.model.ModelPlayer;
 import net.minecraft.client.model.ModelRenderer;
-import net.minecraft.client.renderer.entity.RenderPlayer;
+import net.minecraft.client.renderer.entity.RenderLivingBase;
 import net.minecraft.client.renderer.entity.layers.LayerRenderer;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.ResourceLocation;
 
 /** Boxes attached to the player's bones, so they follow any animation of those bones. */
-public class LayerAccessories implements LayerRenderer<AbstractClientPlayer> {
-    private final RenderPlayer render;
+public class LayerAccessories implements LayerRenderer<EntityLivingBase> {
+    private final RenderLivingBase<?> render;
+    private final ModelBiped body;
     private final ModelRenderer[] parts = new ModelRenderer[Cosmetics.ALL.size()];
 
-    public LayerAccessories(RenderPlayer render) {
+    public LayerAccessories(RenderLivingBase<?> render, ModelBiped model) {
         this.render = render;
-        ModelPlayer model = render.getMainModel();
+        this.body = model;
         for (int i = 0; i < parts.length; i++) {
             Cosmetics.Item item = Cosmetics.ALL.get(i);
             ModelRenderer p = new ModelRenderer(model, 0, 0);
@@ -90,7 +91,7 @@ public class LayerAccessories implements LayerRenderer<AbstractClientPlayer> {
         }
     }
 
-    private static ModelRenderer bone(ModelPlayer m, int slot) {
+    private static ModelRenderer bone(ModelBiped m, int slot) {
         switch (slot) {
             case Cosmetics.HEAD:
             case Cosmetics.FACE:
@@ -109,17 +110,16 @@ public class LayerAccessories implements LayerRenderer<AbstractClientPlayer> {
     }
 
     @Override
-    public void doRenderLayer(AbstractClientPlayer player, float limbSwing, float limbSwingAmount, float partial,
+    public void doRenderLayer(EntityLivingBase player, float limbSwing, float limbSwingAmount, float partial,
                               float age, float headYaw, float headPitch, float scale) {
         PacketState.Entry entry = ClientProxy.state.entry(player.getName());
         // survivors only, and a Metamorph morph takes everything off until demorphed
         if (entry == null || entry.team == 0 || entry.morphed || player.isInvisible()) return;
-        ModelPlayer model = render.getMainModel();
         for (int worn : entry.worn) {
             int id = worn - 1;
             if (id < 0 || id >= parts.length) continue;
             Cosmetics.Item item = Cosmetics.ALL.get(id);
-            ModelRenderer bone = bone(model, item.slot);
+            ModelRenderer bone = bone(body, item.slot);
             ModelRenderer part = parts[id];
             part.rotationPointX = bone.rotationPointX;
             part.rotationPointY = bone.rotationPointY + (player.isSneaking() ? 3.2F : 0);

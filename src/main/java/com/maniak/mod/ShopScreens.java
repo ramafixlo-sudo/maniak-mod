@@ -31,24 +31,73 @@ public class ShopScreens {
         return 0xFF666666;
     }
 
-    /** The wins shop: two cases. */
+    /** The wins shop: cases, single pieces and character upgrades. */
     public static class Store extends GuiScreen {
+        private static final String[] UPGRADES = {"medic", "engineer", "runner"};
+        private static final int ROWS = 6;
+        private static int tab, page;
+
         @Override
         public void initGui() {
-            int x = width / 2, y = height / 2;
-            buttonList.add(new GuiButton(1, x - 110, y + 14, 100, 20,
-                    I18n.format("maniak.shop.buy", ManiakConfig.accessoryCasePrice)));
-            buttonList.add(new GuiButton(2, x + 10, y + 14, 100, 20,
-                    I18n.format("maniak.shop.buy", ManiakConfig.clothingCasePrice)));
-            buttonList.add(new GuiButton(3, x - 110, y + 46, 107, 20, I18n.format("maniak.wardrobe.title")));
-            buttonList.add(new GuiButton(4, x + 3, y + 46, 107, 20, I18n.format("maniak.wins.title")));
+            buttonList.clear();
+            int x = width / 2 - 150, y = height / 2 - 100;
+            String[] tabs = {"cases", "items", "upgrades"};
+            for (int i = 0; i < 3; i++) {
+                GuiButton b = new GuiButton(i, x + 6 + i * 73, y + 36, 70, 20, I18n.format("maniak.shop.tab." + tabs[i]));
+                b.enabled = tab != i;
+                buttonList.add(b);
+            }
+            buttonList.add(new GuiButton(3, x + 225, y + 36, 70, 20, I18n.format("maniak.wins.title")));
+            buttonList.add(new GuiButton(4, x + 6, y + 176, 140, 20, I18n.format("maniak.wardrobe.title")));
+            buttonList.add(new GuiButton(5, x + 154, y + 176, 140, 20, I18n.format("gui.done")));
+            if (tab == 0) {
+                buttonList.add(new GuiButton(10, x + 30, y + 140, 100, 20,
+                        I18n.format("maniak.shop.buy", ManiakConfig.accessoryCasePrice)));
+                buttonList.add(new GuiButton(11, x + 170, y + 140, 100, 20,
+                        I18n.format("maniak.shop.buy", ManiakConfig.clothingCasePrice)));
+            } else if (tab == 1) {
+                for (int row = 0; row < ROWS; row++) {
+                    int id = page * ROWS + row;
+                    if (id >= Cosmetics.ALL.size()) break;
+                    int price = Cosmetics.ALL.get(id).clothing ? ManiakConfig.clothingPrice : ManiakConfig.accessoryPrice;
+                    buttonList.add(new GuiButton(100 + id, x + 214, y + 60 + row * 16, 80, 16,
+                            I18n.format("maniak.shop.price", price)));
+                }
+                buttonList.add(new GuiButton(6, x + 6, y + 156, 30, 18, "<"));
+                buttonList.add(new GuiButton(7, x + 264, y + 156, 30, 18, ">"));
+            } else {
+                for (int i = 0; i < 3; i++) {
+                    buttonList.add(new GuiButton(20 + i, x + 214, y + 66 + i * 34, 80, 20,
+                            I18n.format("maniak.shop.price", ManiakConfig.upgradePrice)));
+                }
+            }
+        }
+
+        @Override
+        public void updateScreen() {
+            // grey out what is already owned or maxed
+            for (GuiButton b : buttonList) {
+                if (b.id >= 100) b.enabled = (ClientProxy.state.owned & (1L << (b.id - 100))) == 0;
+                if (b.id >= 20 && b.id < 23) b.enabled = ClientProxy.state.upgrades[b.id - 20] < 10;
+            }
         }
 
         @Override
         protected void actionPerformed(GuiButton b) throws IOException {
-            if (b.id <= 2) ManiakMod.net.sendToServer(new PacketAction(PacketAction.BUY, b.id - 1));
-            else if (b.id == 3) mc.displayGuiScreen(new Wardrobe());
-            else mc.displayGuiScreen(new Screens.Wins());
+            int pages = (Cosmetics.ALL.size() + ROWS - 1) / ROWS;
+            if (b.id >= 100) ManiakMod.net.sendToServer(new PacketAction(PacketAction.BUY_ITEM, b.id - 100));
+            else if (b.id >= 20) ManiakMod.net.sendToServer(new PacketAction(PacketAction.UPGRADE, b.id - 20));
+            else if (b.id >= 10) ManiakMod.net.sendToServer(new PacketAction(PacketAction.BUY, b.id - 10));
+            else if (b.id < 3) {
+                tab = b.id;
+                initGui();
+            } else if (b.id == 3) mc.displayGuiScreen(new Screens.Wins());
+            else if (b.id == 4) mc.displayGuiScreen(new Wardrobe());
+            else if (b.id == 5) mc.displayGuiScreen(null);
+            else {
+                page = (page + (b.id == 6 ? pages - 1 : 1)) % pages;
+                initGui();
+            }
         }
 
         private void caseIcon(int x, int y, int color) {
@@ -61,15 +110,36 @@ public class ShopScreens {
         @Override
         public void drawScreen(int mouseX, int mouseY, float partial) {
             drawDefaultBackground();
-            int x = width / 2, y = height / 2;
-            drawRect(x - 120, y - 80, x + 120, y + 74, 0xF0101018);
-            drawRect(x - 120, y - 80, x + 120, y - 62, 0xFF2A55CC);
-            Hud.center(fontRenderer, I18n.format("maniak.shop.title"), x, y - 75, 0xFFFFFF);
-            Hud.center(fontRenderer, I18n.format("maniak.shop.balance", ClientProxy.state.balance), x, y - 56, 0xFFD700);
-            caseIcon(x - 90, y - 40, 0xFF7A4FC0);
-            caseIcon(x + 30, y - 40, 0xFF2E8B57);
-            Hud.center(fontRenderer, I18n.format("maniak.shop.accessories"), x - 60, y + 3, 0xFFFFFF);
-            Hud.center(fontRenderer, I18n.format("maniak.shop.clothes"), x + 60, y + 3, 0xFFFFFF);
+            int x = width / 2 - 150, y = height / 2 - 100;
+            drawRect(x, y, x + 300, y + 200, 0xF0101018);
+            drawRect(x, y, x + 300, y + 16, 0xFF2A55CC);
+            Hud.center(fontRenderer, I18n.format("maniak.shop.title"), x + 150, y + 4, 0xFFFFFF);
+            Hud.center(fontRenderer, I18n.format("maniak.shop.balance", ClientProxy.state.balance), x + 150, y + 22, 0xFFD700);
+            if (tab == 0) {
+                caseIcon(x + 50, y + 75, 0xFF7A4FC0);
+                caseIcon(x + 190, y + 75, 0xFF2E8B57);
+                Hud.center(fontRenderer, I18n.format("maniak.shop.accessories"), x + 80, y + 122, 0xFFFFFF);
+                Hud.center(fontRenderer, I18n.format("maniak.shop.clothes"), x + 220, y + 122, 0xFFFFFF);
+            } else if (tab == 1) {
+                for (int row = 0; row < ROWS; row++) {
+                    int id = page * ROWS + row;
+                    if (id >= Cosmetics.ALL.size()) break;
+                    drawRect(x + 6, y + 61 + row * 16, x + 10, y + 75 + row * 16, color(id));
+                    fontRenderer.drawStringWithShadow(name(id), x + 14, y + 64 + row * 16, 0xFFFFFF);
+                }
+                Hud.center(fontRenderer, (page + 1) + " / " + (Cosmetics.ALL.size() + ROWS - 1) / ROWS, x + 150, y + 161, 0xAAAAAA);
+            } else {
+                for (int i = 0; i < 3; i++) {
+                    int level = ClientProxy.state.upgrades[i];
+                    int rowY = y + 62 + i * 34;
+                    fontRenderer.drawStringWithShadow(I18n.format("maniak.up." + UPGRADES[i]) + "  " + level + "/10",
+                            x + 8, rowY, 0xFFFFFF);
+                    fontRenderer.drawString(I18n.format("maniak.up." + UPGRADES[i] + ".info"), x + 8, rowY + 21, 0x999999);
+                    for (int k = 0; k < 10; k++) {
+                        drawRect(x + 8 + k * 20, rowY + 11, x + 26 + k * 20, rowY + 18, k < level ? 0xFF33CC55 : 0xFF404050);
+                    }
+                }
+            }
             super.drawScreen(mouseX, mouseY, partial);
         }
 
