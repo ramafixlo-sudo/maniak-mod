@@ -48,6 +48,6 @@ jobs:
           sleep 15
           echo stop >&3
           sleep 20
-          grep -nE 'maniak|Maniak|Survivor|Winners|wins|Block placed|Done \(|ERROR|Exception|Caused|rash' server.log | head -80
+          sed -n '/Done (/,$p' server.log | head -60
           sed -n '1,60p' crash-reports/*.txt 2>/dev/null || true
           grep -q 'Done (' server.log && ! grep -qE 'Exception|Crash' server.log
