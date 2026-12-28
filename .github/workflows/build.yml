@@ -29,10 +29,12 @@ jobs:
         run: |
           mkdir -p run
           echo eula=true > run/eula.txt
-          timeout 600 ./gradlew runServer --no-daemon > server.log 2>&1 &
+          echo 'online-mode=false' > run/server.properties
+          JAVA_TOOL_OPTIONS=-XX:-OmitStackTraceInFastThrow timeout 600 ./gradlew runServer --no-daemon --stacktrace > server.log 2>&1 &
           for i in $(seq 1 110); do
             sleep 5
             grep -qE 'Done \(|BUILD FAILED|Crash report|crash report' server.log && break
           done
           grep -nE 'maniak|Maniak|Done \(|ERROR|Exception|rash' server.log | head -60
+          sed -n '1,90p' run/crash-reports/*.txt 2>/dev/null || true
           grep -q 'Done (' server.log
