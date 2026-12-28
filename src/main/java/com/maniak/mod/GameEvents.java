@@ -71,6 +71,8 @@ public class GameEvents {
 
     private static final Map<UUID, Temp> temps = new HashMap<UUID, Temp>();
     private static final Set<UUID> crawling = new HashSet<UUID>();
+    /** Crawlers who entered through a vent stand up by themselves once outside. */
+    private static final Set<UUID> fromVent = new HashSet<UUID>();
     private static final Random random = new Random();
     private static int ticks;
 
@@ -342,11 +344,13 @@ public class GameEvents {
     public static void enterVent(EntityPlayerMP p, BlockPos pos) {
         if (isManiac(p) || p.isSpectator() || isDowned(p) || p.isRiding() || p.getDistanceSqToCenter(pos) > 9) return;
         crawling.add(p.getUniqueID());
+        fromVent.add(p.getUniqueID());
         p.setPositionAndUpdate(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
         send(p, -1, false);
     }
 
     public static void toggleCrawl(EntityPlayerMP p) {
+        fromVent.remove(p.getUniqueID());
         if (crawling.contains(p.getUniqueID())) {
             if (canStand(p)) crawling.remove(p.getUniqueID());
         } else if (!isManiac(p) && !p.isSpectator() && !p.isRiding()) {
@@ -413,7 +417,7 @@ public class GameEvents {
             t.sinkUntil = 0;
             sendToSpawn(p);
         }
-        if (crawling.contains(p.getUniqueID()) && ticks % 5 == 0 && !touchesVent(p) && canStand(p)) {
+        if (crawling.contains(p.getUniqueID()) && fromVent.contains(p.getUniqueID()) && ticks % 5 == 0 && !touchesVent(p) && canStand(p)) {
             // left the duct
             crawling.remove(p.getUniqueID());
         }
@@ -604,7 +608,8 @@ public class GameEvents {
     private static boolean isGameItem(Item item) {
         return item.getRegistryName() != null && item.getRegistryName().getResourceDomain().equals(ManiakMod.ID)
                 && item != ManiakMod.panel && item != ManiakMod.gatePlacer && item != ManiakMod.phase
-                && item != ManiakMod.scream && !(item instanceof net.minecraft.item.ItemBlock);
+                && item != ManiakMod.scream && item != ManiakMod.horns && item != ManiakMod.mask
+                && item != ManiakMod.backpack && item != ManiakMod.headlamp && !(item instanceof net.minecraft.item.ItemBlock);
     }
 
     public static void reset(EntityPlayerMP sender) {
