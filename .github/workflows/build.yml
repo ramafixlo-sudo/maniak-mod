@@ -24,17 +24,30 @@ jobs:
         with:
           name: maniak-jar
           path: mdk/build/libs/*.jar
-      - name: Smoke test (dedicated server starts with the mod)
-        working-directory: mdk
+      - name: Smoke test (real Forge server with the built jar)
         run: |
-          mkdir -p run
-          echo eula=true > run/eula.txt
-          echo 'online-mode=false' > run/server.properties
-          JAVA_TOOL_OPTIONS=-XX:-OmitStackTraceInFastThrow timeout 600 ./gradlew runServer --no-daemon --stacktrace > server.log 2>&1 &
-          for i in $(seq 1 110); do
-            sleep 5
-            grep -qE 'Done \(|BUILD FAILED|Crash report|crash report' server.log && break
+          V=1.12.2-14.23.5.2860
+          mkdir -p server/mods && cd server
+          curl -fsSL -o installer.jar https://maven.minecraftforge.net/net/minecraftforge/forge/$V/forge-$V-installer.jar
+          java -jar installer.jar --installServer > install.log 2>&1 || (tail -30 install.log; exit 1)
+          cp ../mdk/build/libs/*.jar mods/
+          echo eula=true > eula.txt
+          printf 'online-mode=false\nlevel-type=FLAT\n' > server.properties
+          mkfifo in
+          java -XX:-OmitStackTraceInFastThrow -jar forge-$V.jar nogui < in > server.log 2>&1 &
+          pid=$!
+          exec 3> in
+          for i in $(seq 1 60); do sleep 5; grep -q 'Done (' server.log && break; kill -0 $pid || break; done
+          y=100
+          for b in generator computer locker gate loot_spawn maniac_spawn vent vent_hidden; do
+            echo "setblock 0 $y 0 maniak:$b" >&3; y=$((y+3))
           done
-          grep -nE 'maniak|Maniak|Done \(|ERROR|Exception|rash' server.log | head -60
-          sed -n '1,90p' run/crash-reports/*.txt 2>/dev/null || true
-          grep -q 'Done (' server.log
+          echo "maniaktask start" >&3
+          echo "scoreboard teams list" >&3
+          echo "scoreboard objectives list" >&3
+          sleep 15
+          echo stop >&3
+          sleep 20
+          grep -nE 'maniak|Maniak|Survivor|Winners|wins|Block placed|Done \(|ERROR|Exception|Caused|rash' server.log | head -80
+          sed -n '1,60p' crash-reports/*.txt 2>/dev/null || true
+          grep -q 'Done (' server.log && ! grep -qE 'Exception|Crash' server.log
