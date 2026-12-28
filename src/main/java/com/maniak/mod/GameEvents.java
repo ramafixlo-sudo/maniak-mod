@@ -2,16 +2,40 @@ package com.maniak.mod;
 
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.SharedMonsterAttributes;
+import net.minecraft.entity.ai.attributes.AttributeModifier;
+import net.minecraft.entity.ai.attributes.IAttributeInstance;
+import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.MobEffects;
+import net.minecraft.init.SoundEvents;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.potion.PotionEffect;
+import net.minecraft.scoreboard.IScoreCriteria;
+import net.minecraft.scoreboard.Score;
+import net.minecraft.scoreboard.ScoreObjective;
 import net.minecraft.scoreboard.ScorePlayerTeam;
+import net.minecraft.scoreboard.Scoreboard;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.DamageSource;
+import net.minecraft.util.EnumHand;
+import net.minecraft.util.SoundCategory;
+import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraft.util.text.TextFormatting;
 import net.minecraft.world.GameType;
+import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
+import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.player.AttackEntityEvent;
+import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
@@ -19,132 +43,554 @@ import net.minecraftforge.fml.common.gameevent.PlayerEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 
+/** All server side rules. */
 @Mod.EventBusSubscriber(modid = ManiakMod.ID)
 public class GameEvents {
-    /** Colors of the 16 formatting codes 0-f. */
-    private static final int[] COLORS = {
-            0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xFFAA00, 0xAAAAAA,
-            0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF};
+    public static final String MANIAC = "Maniak";
+    public static final String SURVIVOR = "Survivor";
+    public static final String WINNERS = "Winners";
+    private static final UUID SPEED_ID = UUID.fromString("7f3c2a10-5b1e-4c57-9a41-0d6a0f7b9a11");
 
-    private static final Map<UUID, Long> lastWork = new HashMap<UUID, Long>();
+    /** Short lived per player state, not saved. */
+    private static class Temp {
+        long lastWork, boostUntil, frozenUntil, woundSafeUntil, sinkUntil, lastRevive;
+        double stamina = 100, revive;
+        boolean exhausted, crawl;
+        BlockPos game; // machine with an open minigame
+        long gameStarted;
+    }
+
+    private static final Map<UUID, Temp> temps = new HashMap<UUID, Temp>();
+    private static final Set<UUID> crawling = new HashSet<UUID>();
+    private static final Random random = new Random();
     private static int ticks;
 
-    public static boolean isManiac(EntityPlayer player) {
-        ScorePlayerTeam team = player.world.getScoreboard().getPlayersTeam(player.getName());
-        return team != null && team.getName().equalsIgnoreCase(ManiakConfig.maniacTeam);
-    }
-
-    private static int teamColor(EntityPlayer player) {
-        ScorePlayerTeam team = player.world.getScoreboard().getPlayersTeam(player.getName());
-        int color = 0x777777;
-        if (team != null) {
-            // prefix + "" + suffix; the first color code is the team color
-            String format = team.formatString("");
-            for (int i = 0; i + 1 < format.length(); i++) {
-                if (format.charAt(i) != '\u00a7') continue;
-                int index = "0123456789abcdef".indexOf(Character.toLowerCase(format.charAt(i + 1)));
-                if (index >= 0) return COLORS[index];
-            }
+    private static Temp temp(EntityPlayer p) {
+        Temp t = temps.get(p.getUniqueID());
+        if (t == null) {
+            t = new Temp();
+            temps.put(p.getUniqueID(), t);
         }
-        return color;
+        return t;
     }
 
-    private static ManiakData deadData() {
-        return ManiakData.get(FMLCommonHandler.instance().getMinecraftServerInstance().getWorld(0));
+    private static boolean inTeam(EntityPlayer p, String name) {
+        ScorePlayerTeam team = p.world.getScoreboard().getPlayersTeam(p.getName());
+        return team != null && team.getName().equalsIgnoreCase(name);
     }
 
-    /** Called every 4 ticks while right click is held on a generator or computer. */
-    public static void work(EntityPlayerMP player, BlockPos pos) {
-        if (isManiac(player) || player.isSpectator()) return;
-        ManiakData data = ManiakData.get(player.world);
+    public static boolean isManiac(EntityPlayer p) {
+        return inTeam(p, MANIAC);
+    }
+
+    /** A survivor who is currently subject to the game rules. */
+    private static boolean isPlaying(EntityPlayer p) {
+        return inTeam(p, SURVIVOR) && !p.isCreative() && !p.isSpectator();
+    }
+
+    public static boolean isDowned(EntityPlayer p) {
+        return !p.world.isRemote && ManiakData.global().rec(p.getUniqueID()).downTicks > 0;
+    }
+
+    public static void freeze(EntityPlayer p, int ticks) {
+        temp(p).frozenUntil = p.world.getTotalWorldTime() + ticks;
+    }
+
+    private static void message(EntityPlayer p, String key, Object... args) {
+        p.sendStatusMessage(new TextComponentTranslation(key, args), true);
+    }
+
+    // ---------------------------------------------------------------- setup
+
+    public static void setup(MinecraftServer server) {
+        temps.clear();
+        crawling.clear();
+        Scoreboard board = server.getWorld(0).getScoreboard();
+        team(board, MANIAC, TextFormatting.DARK_RED);
+        team(board, SURVIVOR, TextFormatting.GREEN);
+        team(board, WINNERS, TextFormatting.BLUE);
+        wins(board);
+    }
+
+    private static void team(Scoreboard board, String name, TextFormatting color) {
+        if (board.getTeam(name) != null) return;
+        ScorePlayerTeam team = board.createTeam(name);
+        team.setColor(color);
+        team.setPrefix(color.toString());
+        team.setSuffix(TextFormatting.RESET.toString());
+    }
+
+    private static ScoreObjective wins(Scoreboard board) {
+        ScoreObjective o = board.getObjective("wins");
+        return o != null ? o : board.addScoreObjective("wins", IScoreCriteria.DUMMY);
+    }
+
+    private static int level(EntityPlayer p) {
+        Scoreboard board = p.world.getScoreboard();
+        ScoreObjective o = wins(board);
+        if (!board.entityHasObjective(p.getName(), o)) return 0;
+        return Math.max(0, Math.min(ManiakConfig.maxUpgradeLevel, board.getOrCreateScore(p.getName(), o).getScorePoints()));
+    }
+
+    // ---------------------------------------------------------------- machines
+
+    public static void work(EntityPlayerMP p, BlockPos pos) {
+        if (isManiac(p) || p.isSpectator() || isDowned(p)) return;
+        ManiakData data = ManiakData.get(p.world);
         ManiakData.Machine m = data.machines.get(pos);
         if (m == null || m.done()) return;
+        Temp t = temp(p);
+        long now = p.world.getTotalWorldTime();
+        if (t.game != null && now - t.gameStarted < 600) return;
         if (m.computer && !data.generatorsReady()) {
-            player.sendStatusMessage(new TextComponentTranslation("maniak.msg.locked"), true);
+            message(p, "maniak.msg.locked");
             return;
         }
-        long now = player.world.getTotalWorldTime();
-        Long last = lastWork.put(player.getUniqueID(), now);
-        double step = last == null ? 4 : Math.max(0, Math.min(4, now - last));
-        ItemStack boost = new ItemStack(m.computer ? ManiakMod.hackchip : ManiakMod.toolbox);
-        if (player.getHeldItemMainhand().getItem() == boost.getItem()
-                || player.getHeldItemOffhand().getItem() == boost.getItem()) {
-            step *= ManiakConfig.boostMultiplier;
-        }
-        m.progress = Math.min(m.need(), m.progress + step);
-        data.markDirty();
-        if (m.done()) {
-            IBlockState state = player.world.getBlockState(pos);
-            if (state.getBlock() instanceof BlockMachine) {
-                player.world.setBlockState(pos, state.withProperty(BlockMachine.DONE, true), 3);
+        ItemStack held = p.getHeldItemMainhand();
+        if (!m.computer && m.fuel < ManiakConfig.generatorFuel) {
+            if (held.getItem() == ManiakMod.canister) {
+                m.fuel = Math.min(ManiakConfig.generatorFuel, m.fuel + ItemCanister.fuel(held));
+                if (!p.isCreative()) held.shrink(1);
+                data.markDirty();
+                p.world.playSound(null, pos, SoundEvents.ITEM_BUCKET_EMPTY, SoundCategory.BLOCKS, 1F, 1F);
             }
-            data.updateGates(player.world);
-            broadcast(player.mcServer);
+            message(p, "maniak.msg.fuel", m.fuel, ManiakConfig.generatorFuel);
+            return;
         }
-        send(player, (float) (m.progress / m.need()), m.computer);
+        Item boost = m.computer ? ManiakMod.hackchip : ManiakMod.toolbox;
+        if (held.getItem() == boost && now >= t.boostUntil) {
+            t.boostUntil = now + ManiakConfig.boostSeconds * 20;
+            if (!p.isCreative()) held.shrink(1);
+        }
+        double step = Math.max(0, Math.min(4, now - t.lastWork));
+        t.lastWork = now;
+        if (now < t.boostUntil) step *= ManiakConfig.boostMultiplier;
+        step *= 1 + ManiakConfig.repairPerWin * level(p);
+
+        double checkpoint = m.need() * (m.solved + 1) / 4.0;
+        m.progress = Math.min(m.need(), m.progress + step);
+        if (m.solved < 3 && m.progress >= checkpoint) {
+            m.progress = checkpoint;
+            t.game = pos.toImmutable();
+            t.gameStarted = now;
+            int type = (m.computer ? 3 : 0) + (int) ((m.solved + Math.abs(pos.toLong() % 3)) % 3);
+            ManiakMod.net.sendTo(new PacketEffect(PacketEffect.GAME, type, 0, 0, 0), p);
+        }
+        data.markDirty();
+        if (m.done()) finish(p.getServerWorld(), data, pos);
+        send(p, (float) (m.progress / m.need()), m.computer);
     }
 
-    public static void reset(EntityPlayerMP sender) {
-        MinecraftServer server = sender.mcServer;
-        for (net.minecraft.world.WorldServer world : server.worlds) {
-            ManiakData.get(world).reset(world);
+    public static void gameResult(EntityPlayerMP p, boolean success) {
+        Temp t = temp(p);
+        if (t.game == null) return;
+        ManiakData data = ManiakData.get(p.world);
+        ManiakData.Machine m = data.machines.get(t.game);
+        t.game = null;
+        t.lastWork = p.world.getTotalWorldTime();
+        if (m == null || m.done()) return;
+        if (success) {
+            m.solved++;
+        } else {
+            m.progress = Math.max(0, m.progress - m.need() * 0.1);
+            message(p, "maniak.msg.failed");
+            p.world.playSound(null, p.getPosition(), SoundEvents.ENTITY_GENERIC_EXPLODE, SoundCategory.BLOCKS, 0.5F, 1.5F);
         }
-        ManiakData deadData = deadData();
-        for (EntityPlayerMP p : server.getPlayerList().getPlayers()) {
-            if (deadData.dead.contains(p.getUniqueID()) && p.isSpectator()) p.setGameType(GameType.SURVIVAL);
-        }
-        deadData.dead.clear();
-        deadData.markDirty();
-        lastWork.clear();
-        broadcast(server);
+        data.markDirty();
     }
 
-    public static void send(EntityPlayerMP to, float work, boolean computer) {
-        ManiakData data = ManiakData.get(to.world);
-        ManiakData deadData = deadData();
-        List<PacketState.Entry> list = new ArrayList<PacketState.Entry>();
-        for (EntityPlayerMP p : to.mcServer.getPlayerList().getPlayers()) {
-            boolean alive = !p.isSpectator() && !deadData.dead.contains(p.getUniqueID());
-            list.add(new PacketState.Entry(p.getName(), teamColor(p), alive));
+    private static void finish(WorldServer world, ManiakData data, BlockPos pos) {
+        IBlockState state = world.getBlockState(pos);
+        if (state.getBlock() instanceof BlockMachine) {
+            world.setBlockState(pos, state.withProperty(BlockMachine.DONE, true), 3);
         }
-        ManiakMod.net.sendTo(new PacketState(data.done(false), data.total(false),
-                data.done(true), data.total(true), work, computer, list), to);
+        updateBlocks(world, data);
     }
 
-    private static void broadcast(MinecraftServer server) {
-        for (EntityPlayerMP p : server.getPlayerList().getPlayers()) send(p, -1, false);
+    /** Opens gates and switches computer screens to match the progress. */
+    private static void updateBlocks(World world, ManiakData data) {
+        boolean open = data.allDone();
+        for (BlockPos pos : new ArrayList<BlockPos>(data.gates)) {
+            if (!world.isBlockLoaded(pos)) continue;
+            IBlockState state = world.getBlockState(pos);
+            if (state.getBlock() == ManiakMod.gate && state.getValue(BlockGate.OPEN) != open) {
+                world.setBlockState(pos, state.withProperty(BlockGate.OPEN, open), 3);
+            }
+        }
+        boolean powered = data.generatorsReady();
+        for (Map.Entry<BlockPos, ManiakData.Machine> e : data.machines.entrySet()) {
+            if (!e.getValue().computer || !world.isBlockLoaded(e.getKey())) continue;
+            IBlockState state = world.getBlockState(e.getKey());
+            if (state.getBlock() == ManiakMod.computer && state.getValue(BlockMachine.POWERED) != powered) {
+                world.setBlockState(e.getKey(), state.withProperty(BlockMachine.POWERED, powered), 3);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- items
+
+    /** Returns true if the item was used up. */
+    public static boolean use(EntityPlayerMP p, ItemUse item) {
+        if (isDowned(p) || p.isSpectator()) return false;
+        ManiakData.Rec rec = ManiakData.global().rec(p.getUniqueID());
+        switch (item.kind) {
+            case BANDAGE:
+            case MEDKIT:
+                if (isManiac(p) || rec.lives >= ManiakConfig.lives) return false;
+                rec.lives = Math.min(ManiakConfig.lives, rec.lives + (item.kind == ItemUse.Kind.MEDKIT ? 2 : 1));
+                ManiakData.global().markDirty();
+                return true;
+            case CROSS:
+                return exorcise(p);
+            case PHASE:
+                return ability(p, item, ManiakConfig.phaseCooldownSeconds) && phase(p);
+            case SCREAM:
+                return scream(p, item);
+            default:
+                rec.accessories ^= 1 << (item.kind.ordinal() - ItemUse.Kind.HORNS.ordinal());
+                ManiakData.global().markDirty();
+                return false;
+        }
+    }
+
+    private static boolean ability(EntityPlayerMP p, Item item, int seconds) {
+        if (!isManiac(p)) {
+            message(p, "maniak.msg.maniaconly");
+            return false;
+        }
+        if (p.getCooldownTracker().hasCooldown(item)) return false;
+        p.getCooldownTracker().setCooldown(item, seconds * 20);
+        return true;
+    }
+
+    /** Jumps through the wall in front to the first free spot behind it. Never consumes the item. */
+    private static boolean phase(EntityPlayerMP p) {
+        Vec3d look = p.getLookVec();
+        Vec3d dir = new Vec3d(look.x, 0, look.z).normalize();
+        boolean wall = false;
+        for (double d = 0.5; d <= 7; d += 0.25) {
+            AxisAlignedBB box = p.getEntityBoundingBox().offset(dir.x * d, 0.05, dir.z * d);
+            boolean blocked = !p.world.getCollisionBoxes(p, box).isEmpty();
+            if (blocked) {
+                wall = true;
+            } else if (wall) {
+                p.setPositionAndUpdate(p.posX + dir.x * d, p.posY + 0.05, p.posZ + dir.z * d);
+                p.world.playSound(null, p.getPosition(), SoundEvents.ENTITY_ENDERMEN_TELEPORT, SoundCategory.HOSTILE, 1F, 0.5F);
+                return false;
+            }
+        }
+        p.getCooldownTracker().removeCooldown(ManiakMod.phase);
+        message(p, "maniak.msg.nowall");
+        return false;
+    }
+
+    private static boolean scream(EntityPlayerMP p, ItemUse item) {
+        if (!ability(p, item, ManiakConfig.screamCooldownSeconds)) return false;
+        for (EntityPlayerMP other : p.mcServer.getPlayerList().getPlayers()) {
+            if (!isPlaying(other)) continue;
+            other.addPotionEffect(new PotionEffect(MobEffects.GLOWING, 100, 0, false, false));
+            other.world.playSound(null, other.getPosition(), SoundEvents.ENTITY_GHAST_SCREAM, SoundCategory.HOSTILE, 1F, 0.6F);
+            ManiakMod.net.sendTo(new PacketEffect(PacketEffect.SCREAM, 0, 0, 0, 0), other);
+        }
+        return false;
+    }
+
+    private static boolean exorcise(EntityPlayerMP p) {
+        if (isManiac(p)) return false;
+        for (EntityPlayerMP m : p.mcServer.getPlayerList().getPlayers()) {
+            if (!isManiac(m) || m.isSpectator() || m.world != p.world || m.getDistanceSq(p) > 64) continue;
+            Temp t = temp(m);
+            long now = m.world.getTotalWorldTime();
+            if (now < t.sinkUntil) return false;
+            t.sinkUntil = now + 80;
+            freeze(m, 80);
+            m.dismountRidingEntity();
+            m.addPotionEffect(new PotionEffect(MobEffects.BLINDNESS, 80, 0, false, false));
+            effectToAll(p.mcServer, new PacketEffect(PacketEffect.EXORCISE, m.getEntityId(), m.posX, m.posY, m.posZ));
+            m.world.playSound(null, m.getPosition(), SoundEvents.ENTITY_WITHER_SPAWN, SoundCategory.HOSTILE, 0.7F, 0.8F);
+            return true;
+        }
+        message(p, "maniak.msg.nomaniac");
+        return false;
+    }
+
+    private static void effectToAll(MinecraftServer server, PacketEffect packet) {
+        for (EntityPlayerMP p : server.getPlayerList().getPlayers()) ManiakMod.net.sendTo(packet, p);
+    }
+
+    private static void sendToSpawn(EntityPlayerMP p) {
+        ManiakData data = ManiakData.get(p.world);
+        BlockPos pos = data.spawns.isEmpty() ? p.world.getSpawnPoint() : data.spawns.iterator().next();
+        double y = data.spawns.isEmpty() ? pos.getY() : pos.getY() + 0.5;
+        p.dismountRidingEntity();
+        p.setPositionAndUpdate(pos.getX() + 0.5, y, pos.getZ() + 0.5);
+        effectToAll(p.mcServer, new PacketEffect(PacketEffect.HELL, 0, pos.getX() + 0.5, y, pos.getZ() + 0.5));
+        p.world.playSound(null, pos, SoundEvents.ITEM_FIRECHARGE_USE, SoundCategory.HOSTILE, 1F, 0.5F);
+    }
+
+    // ---------------------------------------------------------------- vents
+
+    public static void enterVent(EntityPlayerMP p, BlockPos pos) {
+        if (isManiac(p) || p.isSpectator() || isDowned(p) || p.isRiding() || p.getDistanceSqToCenter(pos) > 9) return;
+        crawling.add(p.getUniqueID());
+        p.setPositionAndUpdate(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+        send(p, -1, false);
+    }
+
+    public static void toggleCrawl(EntityPlayerMP p) {
+        if (crawling.contains(p.getUniqueID())) {
+            if (canStand(p)) crawling.remove(p.getUniqueID());
+        } else if (!isManiac(p) && !p.isSpectator() && !p.isRiding()) {
+            crawling.add(p.getUniqueID());
+        }
+        send(p, -1, false);
+    }
+
+    private static boolean canStand(EntityPlayer p) {
+        AxisAlignedBB b = p.getEntityBoundingBox();
+        return p.world.getCollisionBoxes(p, new AxisAlignedBB(b.minX, b.minY + 0.001, b.minZ,
+                b.maxX, b.minY + 1.8, b.maxZ)).isEmpty();
+    }
+
+    private static boolean touchesVent(EntityPlayer p) {
+        AxisAlignedBB b = p.getEntityBoundingBox().grow(0.1);
+        for (BlockPos.MutableBlockPos pos : BlockPos.getAllInBoxMutable(new BlockPos(b.minX, b.minY + 0.2, b.minZ),
+                new BlockPos(b.maxX, b.minY + 0.5, b.maxZ))) {
+            if (p.world.getBlockState(pos).getBlock() instanceof BlockVent) return true;
+        }
+        return false;
+    }
+
+    /** Runs on both sides so the client can walk into 1 block high ducts. */
+    public static void shrink(EntityPlayer p) {
+        AxisAlignedBB b = p.getEntityBoundingBox();
+        p.width = 0.6F;
+        p.height = 0.6F;
+        p.setEntityBoundingBox(new AxisAlignedBB(b.minX, b.minY, b.minZ, b.maxX, b.minY + 0.6, b.maxZ));
     }
 
     @SubscribeEvent
-    public static void tick(TickEvent.ServerTickEvent e) {
-        if (e.phase != TickEvent.Phase.END || ++ticks % 10 != 0) return;
-        MinecraftServer server = FMLCommonHandler.instance().getMinecraftServerInstance();
-        for (net.minecraft.world.WorldServer world : server.worlds) {
-            ManiakData.get(world).updateGates(world);
+    public static void playerTick(TickEvent.PlayerTickEvent e) {
+        if (e.phase != TickEvent.Phase.END) return;
+        if (e.player.world.isRemote ? ManiakMod.proxy.isCrawling(e.player)
+                : crawling.contains(e.player.getUniqueID())) {
+            shrink(e.player);
         }
-        broadcast(server);
     }
 
+    // ---------------------------------------------------------------- tick
+
+    @SubscribeEvent
+    public static void serverTick(TickEvent.ServerTickEvent e) {
+        if (e.phase != TickEvent.Phase.END) return;
+        ticks++;
+        MinecraftServer server = FMLCommonHandler.instance().getMinecraftServerInstance();
+        if (ticks % 10 == 0) {
+            for (WorldServer world : server.worlds) updateBlocks(world, ManiakData.get(world));
+        }
+        ManiakData global = ManiakData.global();
+        for (EntityPlayerMP p : new ArrayList<EntityPlayerMP>(server.getPlayerList().getPlayers())) {
+            tickPlayer(p, global);
+            if (ticks % 4 == 0) send(p, -1, false);
+        }
+    }
+
+    private static void tickPlayer(EntityPlayerMP p, ManiakData global) {
+        Temp t = temp(p);
+        ManiakData.Rec rec = global.rec(p.getUniqueID());
+        long now = p.world.getTotalWorldTime();
+
+        if (t.sinkUntil > 0 && now >= t.sinkUntil) {
+            t.sinkUntil = 0;
+            sendToSpawn(p);
+        }
+        if (crawling.contains(p.getUniqueID()) && ticks % 5 == 0 && !touchesVent(p) && canStand(p)) {
+            // left the duct
+            crawling.remove(p.getUniqueID());
+        }
+
+        boolean playing = isPlaying(p);
+        double speed = 0;
+        if (isManiac(p)) speed = ManiakConfig.maniacSpeedPerWin * level(p);
+        if (playing) {
+            speed = ManiakConfig.survivorSpeedPerWin * level(p);
+            if (rec.lives == 2) speed -= 0.15;
+            if (rec.lives <= 1) speed -= 0.30;
+
+            p.getFoodStats().setFoodLevel(20);
+            if (p.isSprinting() && !t.exhausted) t.stamina = Math.max(0, t.stamina - 0.8);
+            else t.stamina = Math.min(100, t.stamina + 0.5);
+            if (t.stamina <= 0) t.exhausted = true;
+            if (t.stamina >= 25) t.exhausted = false;
+
+            if (rec.downTicks > 0) {
+                if (now - t.lastRevive > 10) t.revive = 0;
+                if (--rec.downTicks == 0) die(p, global, rec);
+                global.markDirty();
+            }
+            if (ticks % 5 == 0) checkWin(p);
+        }
+        setSpeed(p, speed);
+    }
+
+    private static void setSpeed(EntityPlayer p, double amount) {
+        IAttributeInstance a = p.getEntityAttribute(SharedMonsterAttributes.MOVEMENT_SPEED);
+        AttributeModifier old = a.getModifier(SPEED_ID);
+        if (old != null && old.getAmount() == amount) return;
+        if (old != null) a.removeModifier(old);
+        if (amount != 0) a.applyModifier(new AttributeModifier(SPEED_ID, "maniak", amount, 2).setSaved(false));
+    }
+
+    private static void checkWin(EntityPlayerMP p) {
+        ManiakData data = ManiakData.get(p.world);
+        if (!data.allDone() || data.gates.isEmpty()) return;
+        BlockPos at = new BlockPos(p.posX, p.posY + 0.5, p.posZ);
+        if (!data.gates.contains(at)) return;
+        Scoreboard board = p.world.getScoreboard();
+        board.getOrCreateScore(p.getName(), wins(board)).increaseScore(1);
+        board.addPlayerToTeam(p.getName(), WINNERS);
+        crawling.remove(p.getUniqueID());
+        for (EntityPlayerMP other : p.mcServer.getPlayerList().getPlayers()) {
+            other.sendMessage(new TextComponentTranslation("maniak.msg.escaped", p.getName()));
+        }
+    }
+
+    private static void die(EntityPlayerMP p, ManiakData data, ManiakData.Rec rec) {
+        rec.downTicks = 0;
+        rec.lives = 0;
+        rec.dead = true;
+        data.markDirty();
+        p.dismountRidingEntity();
+        crawling.remove(p.getUniqueID());
+        p.inventory.dropAllItems();
+        if (ManiakConfig.spectatorOnDeath) p.setGameType(GameType.SPECTATOR);
+    }
+
+    // ---------------------------------------------------------------- events
+
+    @SubscribeEvent
+    public static void attack(LivingAttackEvent e) {
+        if (!(e.getEntityLiving() instanceof EntityPlayerMP)) return;
+        EntityPlayerMP victim = (EntityPlayerMP) e.getEntityLiving();
+        if (inTeam(victim, WINNERS)) {
+            e.setCanceled(true);
+            return;
+        }
+        if (!isPlaying(victim) || e.getSource() == DamageSource.OUT_OF_WORLD) return;
+        // survivors lose lives, not health
+        e.setCanceled(true);
+        Entity source = e.getSource().getImmediateSource();
+        if (!(source instanceof EntityPlayer) || !isManiac((EntityPlayer) source) || victim.isRiding()) return;
+        long now = victim.world.getTotalWorldTime();
+        if (now < temp((EntityPlayer) source).frozenUntil || now < temp(victim).woundSafeUntil) return;
+        ManiakData data = ManiakData.global();
+        ManiakData.Rec rec = data.rec(victim.getUniqueID());
+        if (rec.downTicks > 0) return;
+        temp(victim).woundSafeUntil = now + 40;
+        temp(victim).game = null;
+        ManiakMod.net.sendTo(new PacketEffect(PacketEffect.HURT, 0, 0, 0, 0), victim);
+        victim.world.playSound(null, victim.getPosition(), SoundEvents.ENTITY_PLAYER_HURT, SoundCategory.PLAYERS, 1F, 1F);
+        rec.lives = Math.max(0, rec.lives - 1);
+        if (rec.lives == 0) {
+            rec.downTicks = ManiakConfig.bleedOutSeconds * 20;
+            temp(victim).revive = 0;
+        }
+        data.markDirty();
+    }
+
+    /** Shift + hold right click on a downed player. */
+    @SubscribeEvent
+    public static void revive(PlayerInteractEvent.EntityInteract e) {
+        if (e.getWorld().isRemote || e.getHand() != EnumHand.MAIN_HAND || !(e.getTarget() instanceof EntityPlayerMP)) return;
+        EntityPlayer helper = e.getEntityPlayer();
+        EntityPlayerMP target = (EntityPlayerMP) e.getTarget();
+        if (!helper.isSneaking() || isManiac(helper) || isDowned(helper) || !isDowned(target)) return;
+        Temp t = temp(target);
+        long now = target.world.getTotalWorldTime();
+        t.revive += Math.max(0, Math.min(4, now - t.lastRevive));
+        t.lastRevive = now;
+        message(helper, "maniak.msg.reviving", (int) Math.min(100, t.revive * 5 / ManiakConfig.reviveSeconds));
+        if (t.revive >= ManiakConfig.reviveSeconds * 20) {
+            ManiakData data = ManiakData.global();
+            ManiakData.Rec rec = data.rec(target.getUniqueID());
+            rec.downTicks = 0;
+            rec.lives = 1;
+            data.markDirty();
+            t.revive = 0;
+        }
+    }
+
+    /** Downed players cannot interact with anything. */
+    @SubscribeEvent
+    public static void noInteract(PlayerInteractEvent e) {
+        if (e.isCancelable() && !e.getWorld().isRemote && isDowned(e.getEntityPlayer())) e.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void noAttack(AttackEntityEvent e) {
+        EntityPlayer p = e.getEntityPlayer();
+        if (!p.world.isRemote && (isDowned(p) || p.world.getTotalWorldTime() < temp(p).frozenUntil)) e.setCanceled(true);
+    }
+
+    /** Dropped items never despawn and are only picked up by right click. */
+    @SubscribeEvent
+    public static void itemSpawn(EntityJoinWorldEvent e) {
+        if (!e.getWorld().isRemote && e.getEntity() instanceof EntityItem) {
+            ((EntityItem) e.getEntity()).lifespan = Integer.MAX_VALUE;
+        }
+    }
+
+    @SubscribeEvent
+    public static void autoPickup(EntityItemPickupEvent e) {
+        e.setCanceled(true);
+    }
+
+    public static void pickup(EntityPlayerMP p, int id) {
+        Entity entity = p.world.getEntityByID(id);
+        if (!(entity instanceof EntityItem) || entity.isDead || p.isSpectator() || isDowned(p)
+                || p.getDistanceSq(entity) > 25) return;
+        if (isManiac(p)) {
+            message(p, "maniak.msg.noloot");
+            return;
+        }
+        EntityItem item = (EntityItem) entity;
+        ItemStack stack = item.getItem().copy();
+        p.inventory.addItemStackToInventory(stack);
+        if (stack.isEmpty()) item.setDead();
+        else item.setItem(stack);
+        p.world.playSound(null, p.getPosition(), SoundEvents.ENTITY_ITEM_PICKUP, SoundCategory.PLAYERS, 0.4F, 1.4F);
+    }
+
+    /** Death by anything else (for example /kill). */
     @SubscribeEvent
     public static void death(LivingDeathEvent e) {
         if (!(e.getEntityLiving() instanceof EntityPlayerMP)) return;
         EntityPlayerMP p = (EntityPlayerMP) e.getEntityLiving();
-        if (isManiac(p) || ManiakData.get(p.world).machines.isEmpty()) return;
-        ManiakData data = deadData();
-        data.dead.add(p.getUniqueID());
+        if (!isPlaying(p)) return;
+        ManiakData data = ManiakData.global();
+        ManiakData.Rec rec = data.rec(p.getUniqueID());
+        rec.dead = true;
+        rec.lives = 0;
+        rec.downTicks = 0;
         data.markDirty();
     }
 
     @SubscribeEvent
     public static void respawn(PlayerEvent.PlayerRespawnEvent e) {
-        if (ManiakConfig.spectatorOnDeath && e.player instanceof EntityPlayerMP
-                && deadData().dead.contains(e.player.getUniqueID())) {
-            ((EntityPlayerMP) e.player).setGameType(GameType.SPECTATOR);
+        if (!(e.player instanceof EntityPlayerMP)) return;
+        EntityPlayerMP p = (EntityPlayerMP) e.player;
+        if (isManiac(p)) sendToSpawn(p);
+        else if (ManiakConfig.spectatorOnDeath && ManiakData.global().rec(p.getUniqueID()).dead) {
+            p.setGameType(GameType.SPECTATOR);
         }
     }
 
@@ -153,15 +599,149 @@ public class GameEvents {
         if (e.player.getRidingEntity() instanceof EntitySeat) e.player.dismountRidingEntity();
     }
 
-    @SubscribeEvent
-    public static void attack(LivingAttackEvent e) {
-        // hidden players cannot be hurt
-        if (e.getEntityLiving().getRidingEntity() instanceof EntitySeat) e.setCanceled(true);
-        // a stunned maniac cannot hit
-        Entity source = e.getSource().getTrueSource();
-        if (source instanceof EntityPlayer
-                && source.getEntityData().getLong("maniakStun") > source.world.getTotalWorldTime()) {
-            e.setCanceled(true);
+    // ---------------------------------------------------------------- reset
+
+    private static boolean isGameItem(Item item) {
+        return item.getRegistryName() != null && item.getRegistryName().getResourceDomain().equals(ManiakMod.ID)
+                && item != ManiakMod.panel && item != ManiakMod.gatePlacer && item != ManiakMod.phase
+                && item != ManiakMod.scream && !(item instanceof net.minecraft.item.ItemBlock);
+    }
+
+    public static void reset(EntityPlayerMP sender) {
+        MinecraftServer server = sender.mcServer;
+        ManiakData global = ManiakData.global();
+        for (ManiakData.Rec rec : global.players.values()) {
+            rec.lives = ManiakConfig.lives;
+            rec.downTicks = 0;
         }
+        Scoreboard board = server.getWorld(0).getScoreboard();
+        ScorePlayerTeam winners = board.getTeam(WINNERS);
+        if (winners != null) {
+            for (String name : new ArrayList<String>(winners.getMembershipCollection())) {
+                board.addPlayerToTeam(name, SURVIVOR);
+            }
+        }
+        temps.clear();
+        crawling.clear();
+        for (EntityPlayerMP p : server.getPlayerList().getPlayers()) {
+            p.dismountRidingEntity();
+            if (global.rec(p.getUniqueID()).dead && p.isSpectator()) p.setGameType(GameType.SURVIVAL);
+            p.getCooldownTracker().removeCooldown(ManiakMod.phase);
+            p.getCooldownTracker().removeCooldown(ManiakMod.scream);
+            p.removePotionEffect(MobEffects.BLINDNESS);
+            p.removePotionEffect(MobEffects.GLOWING);
+            if (!p.isCreative()) {
+                for (int i = 0; i < p.inventory.getSizeInventory(); i++) {
+                    if (isGameItem(p.inventory.getStackInSlot(i).getItem())) {
+                        p.inventory.setInventorySlotContents(i, ItemStack.EMPTY);
+                    }
+                }
+            }
+        }
+        for (ManiakData.Rec rec : global.players.values()) rec.dead = false;
+        global.markDirty();
+
+        for (WorldServer world : server.worlds) {
+            ManiakData data = ManiakData.get(world);
+            for (Map.Entry<BlockPos, ManiakData.Machine> e : data.machines.entrySet()) {
+                ManiakData.Machine m = e.getValue();
+                m.progress = 0;
+                m.solved = 0;
+                m.fuel = 0;
+                IBlockState state = world.getBlockState(e.getKey());
+                if (state.getBlock() instanceof BlockMachine) {
+                    world.setBlockState(e.getKey(), state.withProperty(BlockMachine.DONE, false), 3);
+                }
+            }
+            data.markDirty();
+            updateBlocks(world, data);
+            for (Entity entity : new ArrayList<Entity>(world.loadedEntityList)) {
+                if (entity instanceof EntityItem && isGameItem(((EntityItem) entity).getItem().getItem())) {
+                    entity.setDead();
+                }
+            }
+            spawnLoot(world, data);
+        }
+        for (EntityPlayerMP p : server.getPlayerList().getPlayers()) {
+            if (isManiac(p)) sendToSpawn(p);
+        }
+    }
+
+    /** Enough petrol for every generator, plus one random item per loot point. */
+    private static void spawnLoot(WorldServer world, ManiakData data) {
+        if (data.loot.isEmpty()) return;
+        List<ItemStack> items = new ArrayList<ItemStack>();
+        for (int fuel = data.total(false) * ManiakConfig.generatorFuel; fuel > 0; ) {
+            int can = 100 + random.nextInt(101);
+            items.add(ItemCanister.create(can));
+            fuel -= can;
+        }
+        // cans overflow is lost when poured, so add spares
+        for (int i = 0; i < data.total(false); i++) items.add(ItemCanister.create(100 + random.nextInt(101)));
+        Item[] extra = {ManiakMod.bandage, ManiakMod.medkit, ManiakMod.toolbox, ManiakMod.hackchip,
+                ManiakMod.stunner, ManiakMod.cross, ManiakMod.bandage};
+        for (int i = 0; i < data.loot.size(); i++) items.add(new ItemStack(extra[random.nextInt(extra.length)]));
+        List<BlockPos> spots = new ArrayList<BlockPos>(data.loot);
+        Collections.shuffle(spots, random);
+        int i = 0;
+        for (ItemStack stack : items) {
+            BlockPos pos = spots.get(i++ % spots.size());
+            world.getChunkFromBlockCoords(pos);
+            EntityItem item = new EntityItem(world, pos.getX() + 0.25 + random.nextDouble() * 0.5,
+                    pos.getY() + 0.2, pos.getZ() + 0.25 + random.nextDouble() * 0.5, stack);
+            item.motionX = item.motionY = item.motionZ = 0;
+            world.spawnEntity(item);
+        }
+    }
+
+    public static void resetWins(EntityPlayerMP sender) {
+        Scoreboard board = sender.world.getScoreboard();
+        ScoreObjective o = wins(board);
+        for (Score score : new ArrayList<Score>(board.getSortedScores(o))) {
+            board.removeObjectiveFromEntity(score.getPlayerName(), o);
+        }
+    }
+
+    // ---------------------------------------------------------------- sync
+
+    public static void send(EntityPlayerMP to, float work, boolean computer) {
+        ManiakData data = ManiakData.get(to.world);
+        ManiakData global = ManiakData.global();
+        Temp t = temp(to);
+        long now = to.world.getTotalWorldTime();
+        ManiakData.Rec mine = global.rec(to.getUniqueID());
+
+        PacketState s = new PacketState();
+        s.genDone = data.done(false);
+        s.genTotal = data.total(false);
+        s.pcDone = data.done(true);
+        s.pcTotal = data.total(true);
+        s.work = work;
+        s.computer = computer;
+        s.playing = isPlaying(to);
+        s.lives = mine.lives;
+        s.stamina = (int) t.stamina;
+        s.exhausted = t.exhausted;
+        s.downSeconds = (mine.downTicks + 19) / 20;
+        s.frozen = now < t.frozenUntil;
+        s.tasks = global.tasks;
+
+        for (EntityPlayerMP p : to.mcServer.getPlayerList().getPlayers()) {
+            ManiakData.Rec rec = global.rec(p.getUniqueID());
+            PacketState.Entry entry = new PacketState.Entry();
+            entry.name = p.getName();
+            entry.team = isManiac(p) ? 0 : inTeam(p, SURVIVOR) ? 1 : inTeam(p, WINNERS) ? 2 : 3;
+            entry.lives = rec.lives;
+            entry.dead = rec.dead;
+            entry.downed = rec.downTicks > 0;
+            entry.crawl = crawling.contains(p.getUniqueID());
+            entry.accessories = rec.accessories;
+            s.players.add(entry);
+        }
+        Scoreboard board = to.world.getScoreboard();
+        for (Score score : board.getSortedScores(wins(board))) {
+            s.wins.add(score.getPlayerName() + "\n" + score.getScorePoints());
+        }
+        ManiakMod.net.sendTo(s, to);
     }
 }

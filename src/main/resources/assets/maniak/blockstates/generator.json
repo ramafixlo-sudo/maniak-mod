@@ -1,34 +1,66 @@
 {
  "variants": {
-  "done=false,facing=north": {
+  "done=false,facing=north,powered=false": {
    "model": "maniak:generator_off",
    "y": 0
   },
-  "done=false,facing=east": {
+  "done=false,facing=east,powered=false": {
    "model": "maniak:generator_off",
    "y": 90
   },
-  "done=false,facing=south": {
+  "done=false,facing=south,powered=false": {
    "model": "maniak:generator_off",
    "y": 180
   },
-  "done=false,facing=west": {
+  "done=false,facing=west,powered=false": {
    "model": "maniak:generator_off",
    "y": 270
   },
-  "done=true,facing=north": {
+  "done=false,facing=north,powered=true": {
+   "model": "maniak:generator_off",
+   "y": 0
+  },
+  "done=false,facing=east,powered=true": {
+   "model": "maniak:generator_off",
+   "y": 90
+  },
+  "done=false,facing=south,powered=true": {
+   "model": "maniak:generator_off",
+   "y": 180
+  },
+  "done=false,facing=west,powered=true": {
+   "model": "maniak:generator_off",
+   "y": 270
+  },
+  "done=true,facing=north,powered=false": {
    "model": "maniak:generator_on",
    "y": 0
   },
-  "done=true,facing=east": {
+  "done=true,facing=east,powered=false": {
    "model": "maniak:generator_on",
    "y": 90
   },
-  "done=true,facing=south": {
+  "done=true,facing=south,powered=false": {
    "model": "maniak:generator_on",
    "y": 180
   },
-  "done=true,facing=west": {
+  "done=true,facing=west,powered=false": {
+   "model": "maniak:generator_on",
+   "y": 270
+  },
+  "done=true,facing=north,powered=true": {
+   "model": "maniak:generator_on",
+   "y": 0
+  },
+  "done=true,facing=east,powered=true": {
+   "model": "maniak:generator_on",
+   "y": 90
+  },
+  "done=true,facing=south,powered=true": {
+   "model": "maniak:generator_on",
+   "y": 180
+  },
+  "done=true,facing=west,powered=true": {
    "model": "maniak:generator_on",
    "y": 270
   }

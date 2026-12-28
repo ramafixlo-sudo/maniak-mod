@@ -8,25 +8,32 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.text.TextComponentTranslation;
 
-/** Survivors hit the maniac with it. */
+/** One hit, then the battery is dead (metadata 1) and it can only be thrown away. */
 public class ItemStun extends Item {
     public ItemStun() {
         setMaxStackSize(1);
+        setHasSubtypes(true);
+    }
+
+    @Override
+    public String getUnlocalizedName(ItemStack stack) {
+        return super.getUnlocalizedName() + (stack.getMetadata() == 1 ? "_dead" : "");
     }
 
     @Override
     public boolean onLeftClickEntity(ItemStack stack, EntityPlayer player, Entity target) {
         if (player.world.isRemote || !(target instanceof EntityPlayer)) return true;
         EntityPlayer victim = (EntityPlayer) target;
-        if (GameEvents.isManiac(player) || !GameEvents.isManiac(victim)
-                || player.getCooldownTracker().hasCooldown(this)) return true;
+        if (GameEvents.isManiac(player) || GameEvents.isDowned(player) || !GameEvents.isManiac(victim)) return true;
+        if (stack.getMetadata() == 1) {
+            player.sendStatusMessage(new TextComponentTranslation("maniak.msg.battery"), true);
+            return true;
+        }
         int ticks = ManiakConfig.stunSeconds * 20;
-        victim.addPotionEffect(new PotionEffect(MobEffects.SLOWNESS, ticks, 10, false, false));
         victim.addPotionEffect(new PotionEffect(MobEffects.BLINDNESS, ticks, 0, false, false));
-        victim.addPotionEffect(new PotionEffect(MobEffects.JUMP_BOOST, ticks, 128, false, false));
-        victim.getEntityData().setLong("maniakStun", victim.world.getTotalWorldTime() + ticks);
+        GameEvents.freeze(victim, ticks);
         victim.sendStatusMessage(new TextComponentTranslation("maniak.msg.stunned"), true);
-        player.getCooldownTracker().setCooldown(this, ManiakConfig.stunCooldownSeconds * 20);
+        stack.setItemDamage(1);
         return true;
     }
 }

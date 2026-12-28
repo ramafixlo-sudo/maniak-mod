@@ -45,7 +45,7 @@ public class BlockLocker extends Block {
             if (used != null) used.getPassengers().get(0).dismountRidingEntity();
         } else if (used != null) {
             player.sendStatusMessage(new TextComponentTranslation("maniak.msg.occupied"), true);
-        } else if (!player.isRiding() && !player.isSpectator()) {
+        } else if (!player.isRiding() && !player.isSpectator() && !GameEvents.isDowned(player)) {
             EntitySeat seat = new EntitySeat(world, base, state.getValue(FACING));
             world.spawnEntity(seat);
             player.startRiding(seat);

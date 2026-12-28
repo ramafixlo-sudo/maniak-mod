@@ -9,6 +9,8 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.event.RegistryEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.SidedProxy;
+import net.minecraftforge.fml.common.event.FMLInitializationEvent;
+import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.network.NetworkRegistry;
@@ -17,7 +19,7 @@ import net.minecraftforge.fml.common.registry.EntityEntry;
 import net.minecraftforge.fml.common.registry.EntityEntryBuilder;
 import net.minecraftforge.fml.relauncher.Side;
 
-@Mod(modid = ManiakMod.ID, name = "Maniak", version = "1.0")
+@Mod(modid = ManiakMod.ID, name = "Maniak", version = "2.0")
 @Mod.EventBusSubscriber(modid = ManiakMod.ID)
 public class ManiakMod {
     public static final String ID = "maniak";
@@ -38,12 +40,39 @@ public class ManiakMod {
     public static final Block computer = named(new BlockMachine(true), "computer");
     public static final Block locker = named(new BlockLocker(), "locker");
     public static final Block gate = named(new BlockGate(), "gate");
+    public static final Block lootSpawn = named(new BlockMarker(true), "loot_spawn");
+    public static final Block maniacSpawn = named(new BlockMarker(false), "maniac_spawn");
+    public static final Block vent = named(new BlockVent(false), "vent");
+    public static final Block ventHidden = named(new BlockVent(true), "vent_hidden");
 
     public static final Item gatePlacer = named(new ItemGate(), "gate_placer");
     public static final Item panel = named(new ItemPanel(), "panel");
     public static final Item stunner = named(new ItemStun(), "stunner");
     public static final Item toolbox = named(new ItemBoost(), "toolbox");
     public static final Item hackchip = named(new ItemBoost(), "hackchip");
+    public static final Item canister = named(new ItemCanister(), "canister");
+    public static final Item bandage = use(ItemUse.Kind.BANDAGE);
+    public static final Item medkit = use(ItemUse.Kind.MEDKIT);
+    public static final Item cross = use(ItemUse.Kind.CROSS);
+    public static final Item phase = use(ItemUse.Kind.PHASE);
+    public static final Item scream = use(ItemUse.Kind.SCREAM);
+    public static final Item horns = use(ItemUse.Kind.HORNS);
+    public static final Item mask = use(ItemUse.Kind.MASK);
+    public static final Item backpack = use(ItemUse.Kind.BACKPACK);
+    public static final Item headlamp = use(ItemUse.Kind.HEADLAMP);
+
+    static Block[] itemBlocks() {
+        return new Block[]{generator, computer, locker, lootSpawn, maniacSpawn, vent, ventHidden};
+    }
+
+    static Item[] plainItems() {
+        return new Item[]{gatePlacer, panel, stunner, toolbox, hackchip, canister, bandage, medkit, cross,
+                phase, scream, horns, mask, backpack, headlamp};
+    }
+
+    private static Item use(ItemUse.Kind kind) {
+        return named(new ItemUse(kind), kind.name().toLowerCase(java.util.Locale.ROOT));
+    }
 
     private static Block named(Block b, String name) {
         return b.setRegistryName(ID, name).setUnlocalizedName(ID + "." + name).setCreativeTab(TAB);
@@ -58,18 +87,31 @@ public class ManiakMod {
         net = NetworkRegistry.INSTANCE.newSimpleChannel(ID);
         net.registerMessage(PacketState.Handler.class, PacketState.class, 0, Side.CLIENT);
         net.registerMessage(PacketAction.Handler.class, PacketAction.class, 1, Side.SERVER);
+        net.registerMessage(PacketEffect.Handler.class, PacketEffect.class, 2, Side.CLIENT);
         proxy.preInit();
+    }
+
+    @Mod.EventHandler
+    public void init(FMLInitializationEvent event) {
+        proxy.init();
+    }
+
+    @Mod.EventHandler
+    public void serverStarting(FMLServerStartingEvent event) {
+        event.registerServerCommand(new CommandTask());
+        GameEvents.setup(event.getServer());
     }
 
     @SubscribeEvent
     public static void blocks(RegistryEvent.Register<Block> e) {
-        e.getRegistry().registerAll(generator, computer, locker, gate);
+        e.getRegistry().registerAll(itemBlocks());
+        e.getRegistry().register(gate);
     }
 
     @SubscribeEvent
     public static void items(RegistryEvent.Register<Item> e) {
-        e.getRegistry().registerAll(gatePlacer, panel, stunner, toolbox, hackchip);
-        for (Block b : new Block[]{generator, computer, locker}) {
+        e.getRegistry().registerAll(plainItems());
+        for (Block b : itemBlocks()) {
             e.getRegistry().register(new ItemBlock(b).setRegistryName(b.getRegistryName()));
         }
     }

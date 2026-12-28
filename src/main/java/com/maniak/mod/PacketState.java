@@ -9,37 +9,24 @@ import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Server -> client: progress and player list. */
+/** Server -> client: everything the HUD needs. */
 public class PacketState implements IMessage {
     public static class Entry {
-        public final String name;
-        public final int color;
-        public final boolean alive;
-
-        public Entry(String name, int color, boolean alive) {
-            this.name = name;
-            this.color = color;
-            this.alive = alive;
-        }
+        public String name;
+        public int team, lives, accessories;
+        public boolean dead, downed, crawl;
     }
 
-    public int genDone, genTotal, pcDone, pcTotal;
+    public int genDone, genTotal, pcDone, pcTotal, lives, stamina, downSeconds;
     public float work = -1;
-    public boolean computer;
+    public boolean computer, playing, exhausted, frozen, tasks;
     public List<Entry> players = new ArrayList<Entry>();
+    /** "name\nscore" */
+    public List<String> wins = new ArrayList<String>();
 
-    public PacketState() {
-    }
-
-    public PacketState(int genDone, int genTotal, int pcDone, int pcTotal, float work, boolean computer,
-                       List<Entry> players) {
-        this.genDone = genDone;
-        this.genTotal = genTotal;
-        this.pcDone = pcDone;
-        this.pcTotal = pcTotal;
-        this.work = work;
-        this.computer = computer;
-        this.players = players;
+    public Entry entry(String name) {
+        for (Entry e : players) if (e.name.equals(name)) return e;
+        return null;
     }
 
     @Override
@@ -48,14 +35,27 @@ public class PacketState implements IMessage {
         buf.writeInt(genTotal);
         buf.writeInt(pcDone);
         buf.writeInt(pcTotal);
+        buf.writeInt(lives);
+        buf.writeInt(stamina);
+        buf.writeInt(downSeconds);
         buf.writeFloat(work);
         buf.writeBoolean(computer);
+        buf.writeBoolean(playing);
+        buf.writeBoolean(exhausted);
+        buf.writeBoolean(frozen);
+        buf.writeBoolean(tasks);
         buf.writeInt(players.size());
         for (Entry e : players) {
             ByteBufUtils.writeUTF8String(buf, e.name);
-            buf.writeInt(e.color);
-            buf.writeBoolean(e.alive);
+            buf.writeInt(e.team);
+            buf.writeInt(e.lives);
+            buf.writeInt(e.accessories);
+            buf.writeBoolean(e.dead);
+            buf.writeBoolean(e.downed);
+            buf.writeBoolean(e.crawl);
         }
+        buf.writeInt(wins.size());
+        for (String w : wins) ByteBufUtils.writeUTF8String(buf, w);
     }
 
     @Override
@@ -64,12 +64,27 @@ public class PacketState implements IMessage {
         genTotal = buf.readInt();
         pcDone = buf.readInt();
         pcTotal = buf.readInt();
+        lives = buf.readInt();
+        stamina = buf.readInt();
+        downSeconds = buf.readInt();
         work = buf.readFloat();
         computer = buf.readBoolean();
-        int n = buf.readInt();
-        for (int i = 0; i < n; i++) {
-            players.add(new Entry(ByteBufUtils.readUTF8String(buf), buf.readInt(), buf.readBoolean()));
+        playing = buf.readBoolean();
+        exhausted = buf.readBoolean();
+        frozen = buf.readBoolean();
+        tasks = buf.readBoolean();
+        for (int i = buf.readInt(); i > 0; i--) {
+            Entry e = new Entry();
+            e.name = ByteBufUtils.readUTF8String(buf);
+            e.team = buf.readInt();
+            e.lives = buf.readInt();
+            e.accessories = buf.readInt();
+            e.dead = buf.readBoolean();
+            e.downed = buf.readBoolean();
+            e.crawl = buf.readBoolean();
+            players.add(e);
         }
+        for (int i = buf.readInt(); i > 0; i--) wins.add(ByteBufUtils.readUTF8String(buf));
     }
 
     public static class Handler implements IMessageHandler<PacketState, IMessage> {

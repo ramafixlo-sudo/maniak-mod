@@ -5,18 +5,22 @@ import net.minecraftforge.common.config.Config;
 /** config/maniak.cfg */
 @Config(modid = ManiakMod.ID)
 public class ManiakConfig {
-    @Config.Comment("Name of the maniac team (case is ignored)")
-    public static String maniacTeam = "Maniak";
-
     public static int generatorSeconds = 20;
     public static int computerSeconds = 15;
-
-    @Config.Comment("Speed multiplier of toolbox (generators) and hack chip (computers)")
+    @Config.Comment("Fuel a generator needs before it can be repaired, percent")
+    public static int generatorFuel = 200;
     public static double boostMultiplier = 2.0;
-
+    public static int boostSeconds = 15;
+    public static int lives = 3;
+    public static int bleedOutSeconds = 60;
+    public static int reviveSeconds = 3;
     public static int stunSeconds = 4;
-    public static int stunCooldownSeconds = 30;
-
-    @Config.Comment("Dead survivors become spectators until the progress is reset")
+    public static int phaseCooldownSeconds = 20;
+    public static int screamCooldownSeconds = 45;
+    @Config.Comment("Bonuses per win, up to maxUpgradeLevel")
+    public static int maxUpgradeLevel = 5;
+    public static double maniacSpeedPerWin = 0.04;
+    public static double survivorSpeedPerWin = 0.02;
+    public static double repairPerWin = 0.10;
     public static boolean spectatorOnDeath = true;
 }

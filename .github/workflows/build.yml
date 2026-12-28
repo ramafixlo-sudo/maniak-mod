@@ -24,3 +24,15 @@ jobs:
         with:
           name: maniak-jar
           path: mdk/build/libs/*.jar
+      - name: Smoke test (dedicated server starts with the mod)
+        working-directory: mdk
+        run: |
+          mkdir -p run
+          echo eula=true > run/eula.txt
+          timeout 600 ./gradlew runServer --no-daemon > server.log 2>&1 &
+          for i in $(seq 1 110); do
+            sleep 5
+            grep -qE 'Done \(|BUILD FAILED|Crash report|crash report' server.log && break
+          done
+          grep -nE 'maniak|Maniak|Done \(|ERROR|Exception|rash' server.log | head -60
+          grep -q 'Done (' server.log

@@ -1,31 +1,31 @@
 package com.maniak.mod;
 
-import net.minecraft.block.state.IBlockState;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
-import net.minecraft.nbt.NBTTagString;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraft.world.storage.WorldSavedData;
+import net.minecraftforge.fml.common.FMLCommonHandler;
 
-import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Saved per dimension: machines, gates. The "dead" set is only used in the overworld copy. */
+/** Saved per dimension: machines and marker blocks. Player records live in the overworld copy. */
 public class ManiakData extends WorldSavedData {
     private static final String KEY = "maniak";
 
     public static class Machine {
         public boolean computer;
-        public double progress; // ticks of work done
+        public double progress;
+        public int solved; // minigames passed (0..3)
+        public int fuel;
 
         public int need() {
-            return Math.max(1, (computer ? ManiakConfig.computerSeconds : ManiakConfig.generatorSeconds) * 20);
+            return Math.max(20, (computer ? ManiakConfig.computerSeconds : ManiakConfig.generatorSeconds) * 20);
         }
 
         public boolean done() {
@@ -33,9 +33,19 @@ public class ManiakData extends WorldSavedData {
         }
     }
 
+    public static class Rec {
+        public int lives = ManiakConfig.lives;
+        public int downTicks; // > 0 while knocked down
+        public boolean dead;
+        public int accessories;
+    }
+
     public final Map<BlockPos, Machine> machines = new LinkedHashMap<BlockPos, Machine>();
-    public final Set<BlockPos> gates = new HashSet<BlockPos>();
-    public final Set<UUID> dead = new HashSet<UUID>();
+    public final Set<BlockPos> gates = new LinkedHashSet<BlockPos>();
+    public final Set<BlockPos> loot = new LinkedHashSet<BlockPos>();
+    public final Set<BlockPos> spawns = new LinkedHashSet<BlockPos>();
+    public final Map<UUID, Rec> players = new HashMap<UUID, Rec>();
+    public boolean tasks;
 
     public ManiakData() {
         super(KEY);
@@ -52,6 +62,19 @@ public class ManiakData extends WorldSavedData {
             world.getPerWorldStorage().setData(KEY, data);
         }
         return data;
+    }
+
+    public static ManiakData global() {
+        return get(FMLCommonHandler.instance().getMinecraftServerInstance().getWorld(0));
+    }
+
+    public Rec rec(UUID id) {
+        Rec r = players.get(id);
+        if (r == null) {
+            r = new Rec();
+            players.put(id, r);
+        }
+        return r;
     }
 
     public void add(BlockPos pos, boolean computer) {
@@ -81,51 +104,49 @@ public class ManiakData extends WorldSavedData {
         return !machines.isEmpty() && generatorsReady() && done(true) == total(true);
     }
 
-    public void updateGates(World world) {
-        boolean open = allDone();
-        List<BlockPos> copy = new ArrayList<BlockPos>(gates);
-        for (BlockPos pos : copy) {
-            if (!world.isBlockLoaded(pos)) continue;
-            IBlockState state = world.getBlockState(pos);
-            if (state.getBlock() == ManiakMod.gate && state.getValue(BlockGate.OPEN) != open) {
-                world.setBlockState(pos, state.withProperty(BlockGate.OPEN, open), 3);
-            }
-        }
+    private static void readSet(NBTTagCompound tag, String key, Set<BlockPos> set) {
+        set.clear();
+        NBTTagList list = tag.getTagList(key, 10);
+        for (int i = 0; i < list.tagCount(); i++) set.add(BlockPos.fromLong(list.getCompoundTagAt(i).getLong("pos")));
     }
 
-    public void reset(World world) {
-        for (Map.Entry<BlockPos, Machine> e : machines.entrySet()) {
-            e.getValue().progress = 0;
-            IBlockState state = world.getBlockState(e.getKey());
-            if (state.getBlock() instanceof BlockMachine) {
-                world.setBlockState(e.getKey(), state.withProperty(BlockMachine.DONE, false), 3);
-            }
+    private static void writeSet(NBTTagCompound tag, String key, Set<BlockPos> set) {
+        NBTTagList list = new NBTTagList();
+        for (BlockPos pos : set) {
+            NBTTagCompound c = new NBTTagCompound();
+            c.setLong("pos", pos.toLong());
+            list.appendTag(c);
         }
-        markDirty();
-        updateGates(world);
+        tag.setTag(key, list);
     }
 
     @Override
     public void readFromNBT(NBTTagCompound tag) {
         machines.clear();
-        gates.clear();
-        dead.clear();
+        players.clear();
         NBTTagList list = tag.getTagList("machines", 10);
         for (int i = 0; i < list.tagCount(); i++) {
             NBTTagCompound c = list.getCompoundTagAt(i);
             Machine m = new Machine();
             m.computer = c.getBoolean("computer");
             m.progress = c.getDouble("progress");
+            m.solved = c.getInteger("solved");
+            m.fuel = c.getInteger("fuel");
             machines.put(BlockPos.fromLong(c.getLong("pos")), m);
         }
-        NBTTagList g = tag.getTagList("gates", 10);
-        for (int i = 0; i < g.tagCount(); i++) {
-            gates.add(BlockPos.fromLong(g.getCompoundTagAt(i).getLong("pos")));
+        readSet(tag, "gates", gates);
+        readSet(tag, "loot", loot);
+        readSet(tag, "spawns", spawns);
+        NBTTagList p = tag.getTagList("players", 10);
+        for (int i = 0; i < p.tagCount(); i++) {
+            NBTTagCompound c = p.getCompoundTagAt(i);
+            Rec r = rec(UUID.fromString(c.getString("id")));
+            r.lives = c.getInteger("lives");
+            r.downTicks = c.getInteger("down");
+            r.dead = c.getBoolean("dead");
+            r.accessories = c.getInteger("acc");
         }
-        NBTTagList d = tag.getTagList("dead", 8);
-        for (int i = 0; i < d.tagCount(); i++) {
-            dead.add(UUID.fromString(d.getStringTagAt(i)));
-        }
+        tasks = tag.getBoolean("tasks");
     }
 
     @Override
@@ -136,19 +157,26 @@ public class ManiakData extends WorldSavedData {
             c.setLong("pos", e.getKey().toLong());
             c.setBoolean("computer", e.getValue().computer);
             c.setDouble("progress", e.getValue().progress);
+            c.setInteger("solved", e.getValue().solved);
+            c.setInteger("fuel", e.getValue().fuel);
             list.appendTag(c);
         }
         tag.setTag("machines", list);
-        NBTTagList g = new NBTTagList();
-        for (BlockPos pos : gates) {
+        writeSet(tag, "gates", gates);
+        writeSet(tag, "loot", loot);
+        writeSet(tag, "spawns", spawns);
+        NBTTagList p = new NBTTagList();
+        for (Map.Entry<UUID, Rec> e : players.entrySet()) {
             NBTTagCompound c = new NBTTagCompound();
-            c.setLong("pos", pos.toLong());
-            g.appendTag(c);
+            c.setString("id", e.getKey().toString());
+            c.setInteger("lives", e.getValue().lives);
+            c.setInteger("down", e.getValue().downTicks);
+            c.setBoolean("dead", e.getValue().dead);
+            c.setInteger("acc", e.getValue().accessories);
+            p.appendTag(c);
         }
-        tag.setTag("gates", g);
-        NBTTagList d = new NBTTagList();
-        for (UUID id : dead) d.appendTag(new NBTTagString(id.toString()));
-        tag.setTag("dead", d);
+        tag.setTag("players", p);
+        tag.setBoolean("tasks", tasks);
         return tag;
     }
 }

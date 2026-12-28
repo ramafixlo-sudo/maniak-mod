@@ -19,6 +19,8 @@ import net.minecraft.world.World;
 public class BlockMachine extends Block {
     public static final PropertyDirection FACING = PropertyDirection.create("facing", EnumFacing.Plane.HORIZONTAL);
     public static final PropertyBool DONE = PropertyBool.create("done");
+    /** Computers only: screen is on once every generator works. */
+    public static final PropertyBool POWERED = PropertyBool.create("powered");
 
     private final boolean computer;
 
@@ -27,7 +29,17 @@ public class BlockMachine extends Block {
         this.computer = computer;
         setBlockUnbreakable();
         setResistance(6000000F);
-        setDefaultState(blockState.getBaseState().withProperty(FACING, EnumFacing.NORTH).withProperty(DONE, false));
+        setDefaultState(blockState.getBaseState().withProperty(FACING, EnumFacing.NORTH).withProperty(DONE, false).withProperty(POWERED, false));
+    }
+
+    @Override
+    public boolean isOpaqueCube(IBlockState state) {
+        return false;
+    }
+
+    @Override
+    public boolean isFullCube(IBlockState state) {
+        return false;
     }
 
     @Override
@@ -62,16 +74,17 @@ public class BlockMachine extends Block {
 
     @Override
     protected BlockStateContainer createBlockState() {
-        return new BlockStateContainer(this, new IProperty[]{FACING, DONE});
+        return new BlockStateContainer(this, new IProperty[]{FACING, DONE, POWERED});
     }
 
     @Override
     public int getMetaFromState(IBlockState state) {
-        return state.getValue(FACING).getHorizontalIndex() | (state.getValue(DONE) ? 4 : 0);
+        return state.getValue(FACING).getHorizontalIndex() | (state.getValue(DONE) ? 4 : 0) | (state.getValue(POWERED) ? 8 : 0);
     }
 
     @Override
     public IBlockState getStateFromMeta(int meta) {
-        return getDefaultState().withProperty(FACING, EnumFacing.getHorizontal(meta & 3)).withProperty(DONE, (meta & 4) != 0);
+        return getDefaultState().withProperty(FACING, EnumFacing.getHorizontal(meta & 3)).withProperty(DONE, (meta & 4) != 0)
+                .withProperty(POWERED, (meta & 8) != 0);
     }
 }
