@@ -22,5 +22,9 @@ public class ManiakConfig {
     public static double maniacSpeedPerWin = 0.04;
     public static double survivorSpeedPerWin = 0.02;
     public static double repairPerWin = 0.10;
+    public static int accessoryCasePrice = 2;
+    public static int clothingCasePrice = 1;
+    @Config.Comment("Wins returned when a case gives something already owned")
+    public static int duplicateRefund = 1;
     public static boolean spectatorOnDeath = true;
 }

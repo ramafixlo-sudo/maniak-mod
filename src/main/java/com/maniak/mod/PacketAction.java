@@ -8,7 +8,7 @@ import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 /** Client -> server. */
 public class PacketAction implements IMessage {
-    public static final int RESET = 0, RESET_WINS = 1, PICKUP = 2, GAME = 3, CRAWL = 4;
+    public static final int RESET = 0, RESET_WINS = 1, PICKUP = 2, GAME = 3, CRAWL = 4, BUY = 5, EQUIP = 6;
 
     private int action, value;
 
@@ -43,6 +43,8 @@ public class PacketAction implements IMessage {
                 if (m.action == PICKUP) GameEvents.pickup(player, m.value);
                 if (m.action == GAME) GameEvents.gameResult(player, m.value == 1);
                 if (m.action == CRAWL) GameEvents.toggleCrawl(player);
+                if (m.action == BUY) Shop.buy(player, m.value == 1);
+                if (m.action == EQUIP) Shop.equip(player, m.value);
             });
             return null;
         }

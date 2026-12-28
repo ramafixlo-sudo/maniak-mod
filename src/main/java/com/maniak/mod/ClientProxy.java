@@ -42,7 +42,8 @@ public class ClientProxy extends CommonProxy {
     /** Dropped item under the crosshair. */
     static EntityItem aimed;
 
-    private final KeyBinding winsKey = new KeyBinding("key.maniak.wins", Keyboard.KEY_K, "Maniak");
+    private final KeyBinding winsKey = new KeyBinding("key.maniak.shop", Keyboard.KEY_K, "Maniak");
+    private final KeyBinding wardrobeKey = new KeyBinding("key.maniak.wardrobe", Keyboard.KEY_G, "Maniak");
     private final KeyBinding crawlKey = new KeyBinding("key.maniak.crawl", Keyboard.KEY_Z, "Maniak");
     private boolean rotated;
 
@@ -67,6 +68,7 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void init() {
         ClientRegistry.registerKeyBinding(winsKey);
+        ClientRegistry.registerKeyBinding(wardrobeKey);
         ClientRegistry.registerKeyBinding(crawlKey);
         for (RenderPlayer render : Minecraft.getMinecraft().getRenderManager().getSkinMap().values()) {
             render.addLayer(new LayerAccessories(render));
@@ -104,6 +106,8 @@ public class ClientProxy extends CommonProxy {
                 mc.displayGuiScreen(new GuiMinigame(m.value));
             } else if (m.type == PacketEffect.SCREAM) {
                 Hud.screamUntil = Minecraft.getSystemTime() + 1500;
+            } else if (m.type == PacketEffect.CASE) {
+                mc.displayGuiScreen(new ShopScreens.Opening(m.value, m.x > 0, m.y > 0));
             } else if (m.type == PacketEffect.HURT) {
                 if (mc.currentScreen instanceof GuiMinigame) mc.displayGuiScreen(null);
             } else {
@@ -171,7 +175,8 @@ public class ClientProxy extends CommonProxy {
 
     @SubscribeEvent
     public void key(InputEvent.KeyInputEvent e) {
-        if (winsKey.isPressed()) Minecraft.getMinecraft().displayGuiScreen(new Screens.Wins());
+        if (winsKey.isPressed()) Minecraft.getMinecraft().displayGuiScreen(new ShopScreens.Store());
+        if (wardrobeKey.isPressed()) Minecraft.getMinecraft().displayGuiScreen(new ShopScreens.Wardrobe());
         if (crawlKey.isPressed()) ManiakMod.net.sendToServer(new PacketAction(PacketAction.CRAWL, 0));
     }
 

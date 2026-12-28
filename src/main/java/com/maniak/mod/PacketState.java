@@ -13,12 +13,15 @@ import java.util.List;
 public class PacketState implements IMessage {
     public static class Entry {
         public String name;
-        public int team, lives, accessories;
-        public boolean dead, downed, crawl;
+        public int team, lives;
+        public int[] worn = new int[Cosmetics.SLOTS];
+        public boolean dead, downed, crawl, morphed;
     }
 
     public int genDone, genTotal, pcDone, pcTotal, lives, stamina, downSeconds;
     public float work = -1;
+    public long owned;
+    public int balance;
     public boolean computer, playing, exhausted, frozen, tasks;
     public List<Entry> players = new ArrayList<Entry>();
     /** "name\nscore" */
@@ -39,6 +42,8 @@ public class PacketState implements IMessage {
         buf.writeInt(stamina);
         buf.writeInt(downSeconds);
         buf.writeFloat(work);
+        buf.writeLong(owned);
+        buf.writeInt(balance);
         buf.writeBoolean(computer);
         buf.writeBoolean(playing);
         buf.writeBoolean(exhausted);
@@ -49,10 +54,11 @@ public class PacketState implements IMessage {
             ByteBufUtils.writeUTF8String(buf, e.name);
             buf.writeInt(e.team);
             buf.writeInt(e.lives);
-            buf.writeInt(e.accessories);
+            for (int id : e.worn) buf.writeInt(id);
             buf.writeBoolean(e.dead);
             buf.writeBoolean(e.downed);
             buf.writeBoolean(e.crawl);
+            buf.writeBoolean(e.morphed);
         }
         buf.writeInt(wins.size());
         for (String w : wins) ByteBufUtils.writeUTF8String(buf, w);
@@ -68,6 +74,8 @@ public class PacketState implements IMessage {
         stamina = buf.readInt();
         downSeconds = buf.readInt();
         work = buf.readFloat();
+        owned = buf.readLong();
+        balance = buf.readInt();
         computer = buf.readBoolean();
         playing = buf.readBoolean();
         exhausted = buf.readBoolean();
@@ -78,10 +86,11 @@ public class PacketState implements IMessage {
             e.name = ByteBufUtils.readUTF8String(buf);
             e.team = buf.readInt();
             e.lives = buf.readInt();
-            e.accessories = buf.readInt();
+            for (int slot = 0; slot < e.worn.length; slot++) e.worn[slot] = buf.readInt();
             e.dead = buf.readBoolean();
             e.downed = buf.readBoolean();
             e.crawl = buf.readBoolean();
+            e.morphed = buf.readBoolean();
             players.add(e);
         }
         for (int i = buf.readInt(); i > 0; i--) wins.add(ByteBufUtils.readUTF8String(buf));

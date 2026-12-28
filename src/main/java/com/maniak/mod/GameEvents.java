@@ -131,7 +131,7 @@ public class GameEvents {
         team.setSuffix(TextFormatting.RESET.toString());
     }
 
-    private static ScoreObjective wins(Scoreboard board) {
+    static ScoreObjective wins(Scoreboard board) {
         ScoreObjective o = board.getObjective("wins");
         return o != null ? o : board.addScoreObjective("wins", IScoreCriteria.DUMMY);
     }
@@ -258,8 +258,14 @@ public class GameEvents {
             case SCREAM:
                 return scream(p, item);
             default:
-                rec.accessories ^= 1 << (item.kind.ordinal() - ItemUse.Kind.HORNS.ordinal());
-                ManiakData.global().markDirty();
+                // creative accessory items: unlock and put on / take off
+                if (isManiac(p)) {
+                    message(p, "maniak.msg.survivoronly");
+                    return false;
+                }
+                int id = item.kind.ordinal() - ItemUse.Kind.HORNS.ordinal();
+                rec.owned |= 1L << id;
+                Shop.equip(p, id);
                 return false;
         }
     }
@@ -705,6 +711,8 @@ public class GameEvents {
         for (Score score : new ArrayList<Score>(board.getSortedScores(o))) {
             board.removeObjectiveFromEntity(score.getPlayerName(), o);
         }
+        for (ManiakData.Rec rec : ManiakData.global().players.values()) rec.spent = 0;
+        ManiakData.global().markDirty();
     }
 
     // ---------------------------------------------------------------- sync
@@ -730,6 +738,8 @@ public class GameEvents {
         s.downSeconds = (mine.downTicks + 19) / 20;
         s.frozen = now < t.frozenUntil;
         s.tasks = global.tasks;
+        s.owned = mine.owned;
+        s.balance = Shop.balance(to);
 
         for (EntityPlayerMP p : to.mcServer.getPlayerList().getPlayers()) {
             ManiakData.Rec rec = global.rec(p.getUniqueID());
@@ -740,7 +750,8 @@ public class GameEvents {
             entry.dead = rec.dead;
             entry.downed = rec.downTicks > 0;
             entry.crawl = crawling.contains(p.getUniqueID());
-            entry.accessories = rec.accessories;
+            entry.worn = rec.worn.clone();
+            entry.morphed = Morphs.isMorphed(p);
             s.players.add(entry);
         }
         Scoreboard board = to.world.getScoreboard();

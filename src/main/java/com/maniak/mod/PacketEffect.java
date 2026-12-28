@@ -7,7 +7,7 @@ import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 /** Server -> client: one-off events. */
 public class PacketEffect implements IMessage {
-    public static final int EXORCISE = 0, HELL = 1, SCREAM = 2, GAME = 3, HURT = 4;
+    public static final int EXORCISE = 0, HELL = 1, SCREAM = 2, GAME = 3, HURT = 4, CASE = 5;
 
     public int type, value;
     public double x, y, z;

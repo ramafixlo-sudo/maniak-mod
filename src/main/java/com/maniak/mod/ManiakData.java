@@ -37,7 +37,9 @@ public class ManiakData extends WorldSavedData {
         public int lives = ManiakConfig.lives;
         public int downTicks; // > 0 while knocked down
         public boolean dead;
-        public int accessories;
+        public long owned; // bit per Cosmetics id
+        public final int[] worn = new int[Cosmetics.SLOTS]; // Cosmetics id + 1, 0 = empty
+        public int spent; // wins spent in the shop
     }
 
     public final Map<BlockPos, Machine> machines = new LinkedHashMap<BlockPos, Machine>();
@@ -144,7 +146,10 @@ public class ManiakData extends WorldSavedData {
             r.lives = c.getInteger("lives");
             r.downTicks = c.getInteger("down");
             r.dead = c.getBoolean("dead");
-            r.accessories = c.getInteger("acc");
+            r.owned = c.getLong("owned");
+            r.spent = c.getInteger("spent");
+            int[] worn = c.getIntArray("worn");
+            System.arraycopy(worn, 0, r.worn, 0, Math.min(worn.length, r.worn.length));
         }
         tasks = tag.getBoolean("tasks");
     }
@@ -172,7 +177,9 @@ public class ManiakData extends WorldSavedData {
             c.setInteger("lives", e.getValue().lives);
             c.setInteger("down", e.getValue().downTicks);
             c.setBoolean("dead", e.getValue().dead);
-            c.setInteger("acc", e.getValue().accessories);
+            c.setLong("owned", e.getValue().owned);
+            c.setInteger("spent", e.getValue().spent);
+            c.setIntArray("worn", e.getValue().worn.clone());
             p.appendTag(c);
         }
         tag.setTag("players", p);
