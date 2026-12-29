@@ -1,5 +1,7 @@
 name: build
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   jar:
     runs-on: ubuntu-latest
@@ -55,3 +57,15 @@ jobs:
           sed -n '/Done (/,$p' server.log | head -60
           sed -n '1,60p' crash-reports/*.txt 2>/dev/null || true
           grep -q 'Done (' server.log && ! grep -qE 'Exception|Crash' server.log
+      - name: Publish the jar in Releases
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jar=$(ls mdk/build/libs/*.jar)
+          tag=v$(basename "$jar" .jar | sed 's/^maniak-//')
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" "$jar" --clobber
+          else
+            gh release create "$tag" "$jar" --title "Maniak ${tag#v}" --notes "Мод для Forge 1.12.2. Скачай .jar и положи в mods." --latest
+          fi
