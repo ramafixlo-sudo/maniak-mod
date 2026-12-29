@@ -319,7 +319,7 @@ public class GameEvents {
                     return false;
                 }
                 int id = item.kind.ordinal() - ItemUse.Kind.HORNS.ordinal();
-                rec.owned |= 1L << id;
+                Cosmetics.give(rec.owned, id);
                 Shop.equip(p, id);
                 return false;
         }
@@ -975,7 +975,7 @@ public class GameEvents {
         s.downSeconds = (mine.downTicks + 19) / 20;
         s.frozen = now < t.frozenUntil;
         s.tasks = global.tasks;
-        s.owned = mine.owned;
+        s.owned = mine.owned.clone();
         s.balance = Shop.balance(to);
         s.myWins = Shop.winCount(to);
         s.downs = mine.downs;

@@ -88,6 +88,15 @@ public class WorldFx {
                         fx.packet.x + Math.cos(a) * r, fx.packet.y + 0.1, fx.packet.z + Math.sin(a) * r,
                         0, hell ? 0.08 : 0.04, 0);
             }
+            if (!hell && fx.age() > 900) {
+                // gold dust falling off the chains
+                for (int i = 0; i < 5; i++) {
+                    mc.world.spawnParticle(EnumParticleTypes.REDSTONE,
+                            fx.packet.x + mc.world.rand.nextGaussian() * 0.4,
+                            fx.packet.y + mc.world.rand.nextDouble() * 1.6,
+                            fx.packet.z + mc.world.rand.nextGaussian() * 0.4, 1.0, 0.8, 0.05);
+                }
+            }
             if (hell) {
                 mc.world.spawnParticle(EnumParticleTypes.LAVA, fx.packet.x, fx.packet.y + 0.1, fx.packet.z, 0, 0, 0);
             }
@@ -198,30 +207,103 @@ public class WorldFx {
     }
 
     /** Four chains rise from the circle, grab the maniac and drag him down. */
+    /**
+     * Golden chains: eight shoot out of the seal and hook the maniac, then coils wrap round him and
+     * everything is pulled under the floor together.
+     */
     private static void chains(double x, double y, double z, Fx fx) {
-        double reach = Math.min(1, Math.max(0, (fx.age() - 500) / 700.0));
-        double height = 1.3 - sink(fx.packet.value);
-        for (int c = 0; c < 4; c++) {
-            double a = c * Math.PI / 2 + Math.PI / 4;
-            int links = 18;
-            for (int i = 0; i < (int) (links * reach); i++) {
-                double t = (i + 0.5) / links;
-                double cx = x + Math.cos(a) * 1.75 * (1 - t);
-                double cz = z + Math.sin(a) * 1.75 * (1 - t);
-                double cy = y + Math.max(0, height * t + Math.sin(t * Math.PI) * 0.4);
-                link(cx, cy, cz, a, i % 2 == 0);
+        long age = fx.age();
+        double reach = Math.min(1, Math.max(0, (age - 300) / 600.0));
+        double wrap = Math.min(1, Math.max(0, (age - 900) / 700.0));
+        double sunk = sink(fx.packet.value);
+        // the chains tremble while they drag
+        double shake = sunk > 0 ? Math.sin(age / 25.0) * 0.035 : 0;
+        float glint = (float) (0.5 + 0.5 * Math.sin(age / 90.0));
+        BufferBuilder buffer = begin(GL11.GL_QUADS);
+        for (int c = 0; c < 8; c++) {
+            double a = c * Math.PI / 4 + Math.PI / 8;
+            double top = (c % 2 == 0 ? 1.45 : 0.85) - sunk;
+            int links = 14;
+            double[] from = {x + Math.cos(a) * 1.9, y, z + Math.sin(a) * 1.9};
+            double[] to = {x + Math.cos(a) * 0.3, y + Math.max(0, top), z + Math.sin(a) * 0.3};
+            double[] last = from;
+            for (int i = 1; i <= (int) (links * reach); i++) {
+                double t = i / (double) links;
+                double arc = Math.sin(t * Math.PI) * (sunk > 0 ? 0.1 : 0.55) + shake * Math.sin(t * 9);
+                double[] next = {from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t + arc,
+                        from[2] + (to[2] - from[2]) * t};
+                link(buffer, last, next, i % 2 == 0, glint);
+                last = next;
             }
+        }
+        // two chains spiralling up the body in opposite directions
+        for (int turn = -1; turn <= 1; turn += 2) {
+            int links = 34;
+            double[] last = null;
+            for (int i = 0; i <= (int) (links * wrap); i++) {
+                double t = i / (double) links;
+                double a = turn * (t * Math.PI * 4 + age / 700.0) + (turn > 0 ? 0 : Math.PI);
+                double radius = 0.5 - 0.06 * wrap + shake;
+                double[] next = {x + Math.cos(a) * radius, y + 0.1 + t * 1.55 - sunk, z + Math.sin(a) * radius};
+                if (last != null && next[1] > y && last[1] > y) link(buffer, last, next, i % 2 == 0, glint);
+                last = next;
+            }
+        }
+        Tessellator.getInstance().draw();
+    }
+
+    /** One chain link: an oval ring of square bars stretched between two points. */
+    private static void link(BufferBuilder buffer, double[] a, double[] b, boolean flat, float glint) {
+        double[] dir = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+        double length = Math.sqrt(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]);
+        if (length < 1.0E-4) return;
+        scale(dir, 1 / length);
+        double[] side = {-dir[2], 0, dir[0]};
+        double flatLength = Math.sqrt(side[0] * side[0] + side[2] * side[2]);
+        if (flatLength < 1.0E-4) side = new double[]{1, 0, 0};
+        else scale(side, 1 / flatLength);
+        double[] up = {side[1] * dir[2] - side[2] * dir[1], side[2] * dir[0] - side[0] * dir[2],
+                side[0] * dir[1] - side[1] * dir[0]};
+        double[] wide = flat ? side : up, normal = flat ? up : side;
+        int sides = 8;
+        double half = length * 0.72, width = 0.075, thick = 0.022;
+        double[][] previous = null;
+        for (int i = 0; i <= sides; i++) {
+            double angle = i * Math.PI * 2 / sides;
+            double cos = Math.cos(angle), sin = Math.sin(angle);
+            double[][] corners = new double[4][3];
+            for (int k = 0; k < 3; k++) {
+                double centre = (a[k] + b[k]) / 2 + dir[k] * cos * half + wide[k] * sin * width;
+                double radial = (dir[k] * cos * 0.5 + wide[k] * sin) * thick;
+                double across = normal[k] * thick;
+                corners[0][k] = centre + radial + across;
+                corners[1][k] = centre - radial + across;
+                corners[2][k] = centre - radial - across;
+                corners[3][k] = centre + radial - across;
+            }
+            if (previous != null) {
+                for (int face = 0; face < 4; face++) {
+                    int other = (face + 1) % 4;
+                    // each face gets its own gold so the bars look solid
+                    float shade = face == 0 ? 1F : face == 2 ? 0.55F : 0.78F;
+                    gold(buffer, previous[face], shade, glint);
+                    gold(buffer, previous[other], shade, glint);
+                    gold(buffer, corners[other], shade, glint);
+                    gold(buffer, corners[face], shade, glint);
+                }
+            }
+            previous = corners;
         }
     }
 
-    private static void link(double x, double y, double z, double angle, boolean flat) {
-        double ax = Math.cos(angle) * 0.09, az = Math.sin(angle) * 0.09;
-        double bx = flat ? -az * 0.7 : 0, by = flat ? 0 : 0.065, bz = flat ? ax * 0.7 : 0;
-        BufferBuilder buffer = begin(GL11.GL_LINE_LOOP);
-        buffer.pos(x + ax + bx, y + by, z + az + bz).color(0.55F, 0.55F, 0.6F, 1F).endVertex();
-        buffer.pos(x - ax + bx, y + by, z - az + bz).color(0.55F, 0.55F, 0.6F, 1F).endVertex();
-        buffer.pos(x - ax - bx, y - by, z - az - bz).color(0.8F, 0.8F, 0.85F, 1F).endVertex();
-        buffer.pos(x + ax - bx, y - by, z + az - bz).color(0.8F, 0.8F, 0.85F, 1F).endVertex();
-        Tessellator.getInstance().draw();
+    private static void gold(BufferBuilder buffer, double[] p, float shade, float glint) {
+        buffer.pos(p[0], p[1], p[2]).color(shade, shade * (0.72F + 0.12F * glint), shade * 0.12F * (1 + glint), 1F)
+                .endVertex();
+    }
+
+    private static void scale(double[] v, double k) {
+        v[0] *= k;
+        v[1] *= k;
+        v[2] *= k;
     }
 }

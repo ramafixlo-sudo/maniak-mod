@@ -41,7 +41,7 @@ public class ManiakData extends WorldSavedData {
         public int lives = ManiakConfig.lives;
         public int downTicks; // > 0 while knocked down
         public boolean dead;
-        public long owned; // bit per Cosmetics id
+        public final long[] owned = new long[2]; // bit per Cosmetics id
         public final int[] worn = new int[Cosmetics.SLOTS]; // Cosmetics id + 1, 0 = empty
         public int coins; // shop money, only obtained by exchanging wins
         public int downs = ManiakConfig.knockdowns; // times the player may still be knocked down
@@ -157,7 +157,8 @@ public class ManiakData extends WorldSavedData {
             r.lives = c.getInteger("lives");
             r.downTicks = c.getInteger("down");
             r.dead = c.getBoolean("dead");
-            r.owned = c.getLong("owned");
+            r.owned[0] = c.getLong("owned");
+            r.owned[1] = c.getLong("owned2");
             r.coins = c.getInteger("coins");
             int[] worn = c.getIntArray("worn");
             System.arraycopy(worn, 0, r.worn, 0, Math.min(worn.length, r.worn.length));
@@ -203,7 +204,8 @@ public class ManiakData extends WorldSavedData {
             c.setInteger("lives", e.getValue().lives);
             c.setInteger("down", e.getValue().downTicks);
             c.setBoolean("dead", e.getValue().dead);
-            c.setLong("owned", e.getValue().owned);
+            c.setLong("owned", e.getValue().owned[0]);
+            c.setLong("owned2", e.getValue().owned[1]);
             c.setInteger("coins", e.getValue().coins);
             c.setIntArray("worn", e.getValue().worn.clone());
             c.setInteger("downs", e.getValue().downs);

@@ -25,7 +25,8 @@ public class ShopScreens {
     private static int color(int id) {
         Cosmetics.Item item = Cosmetics.ALL.get(id);
         if (!item.clothing) return 0xFF7A4FC0;
-        int[] colors = {0xFFC9A818, 0xFF4B6B2F, 0xFF33384A, 0xFF14B8C4};
+        int[] colors = {0xFFC9A818, 0xFF4B6B2F, 0xFF33384A, 0xFF14B8C4,
+                0xFF1F3A8A, 0xFFE8E8E8, 0xFFB8452A, 0xFFE8761C, 0xFF202028, 0xFFC8CDD8, 0xFF9AA0A8, 0xFF7A3FA0, 0xFF7A1F1F, 0xFFD12F4A};
         for (int i = 0; i < Cosmetics.STYLES.length; i++) {
             if (item.key.startsWith(Cosmetics.STYLES[i])) return colors[i];
         }
@@ -87,7 +88,7 @@ public class ShopScreens {
         public void updateScreen() {
             // grey out what is already owned or maxed
             for (GuiButton b : buttonList) {
-                if (b.id >= 100) b.enabled = (ClientProxy.state.owned & (1L << (b.id - 100))) == 0;
+                if (b.id >= 100) b.enabled = !Cosmetics.has(ClientProxy.state.owned, b.id - 100);
                 if (b.id >= 20 && b.id < 23) b.enabled = ClientProxy.state.upgrades[b.id - 20] < 10;
             }
         }
@@ -272,7 +273,7 @@ public class ShopScreens {
         }
 
         private boolean owned(int id) {
-            return Cosmetics.ALL.get(id).slot == slot && (ClientProxy.state.owned & (1L << id)) != 0;
+            return Cosmetics.ALL.get(id).slot == slot && Cosmetics.has(ClientProxy.state.owned, id);
         }
 
         private int[] visible() {

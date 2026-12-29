@@ -9,10 +9,15 @@ import net.minecraft.util.EnumHand;
 import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.EnumParticleTypes;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
-/** Loot spawn point (thin mat) or maniac spawn plate (slab). */
+import java.util.Random;
+
+/** Loot spawn point (thin mat) or maniac spawn altar (full block). */
 public class BlockMarker extends Block {
     private final boolean loot;
     private final AxisAlignedBB box;
@@ -22,6 +27,7 @@ public class BlockMarker extends Block {
         this.loot = loot;
         this.box = new AxisAlignedBB(0, 0, 0, 1, loot ? 0.0625 : 1, 1);
         setBlockUnbreakable();
+        if (!loot) setLightLevel(0.7F);
         setResistance(6000000F);
     }
 
@@ -64,6 +70,20 @@ public class BlockMarker extends Block {
             data.markDirty();
         }
         super.breakBlock(world, pos, state);
+    }
+
+    /** Fire on the four horns and smoke rising from the seal. */
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void randomDisplayTick(IBlockState state, World world, BlockPos pos, Random random) {
+        if (loot) return;
+        for (int i = 0; i < 4; i++) {
+            world.spawnParticle(EnumParticleTypes.FLAME, pos.getX() + (i % 2 == 0 ? 0.094 : 0.906),
+                    pos.getY() + 1.3, pos.getZ() + (i < 2 ? 0.094 : 0.906), 0, 0.005, 0);
+        }
+        world.spawnParticle(random.nextInt(4) == 0 ? EnumParticleTypes.LAVA : EnumParticleTypes.SMOKE_NORMAL,
+                pos.getX() + 0.2 + random.nextDouble() * 0.6, pos.getY() + 1.05,
+                pos.getZ() + 0.2 + random.nextDouble() * 0.6, 0, 0.02, 0);
     }
 
     @Override

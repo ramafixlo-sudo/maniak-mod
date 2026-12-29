@@ -20,7 +20,7 @@ public class PacketState implements IMessage {
 
     public int genDone, genTotal, pcDone, pcTotal, lives, stamina, downSeconds;
     public float work = -1;
-    public long owned;
+    public long[] owned = new long[2];
     public int balance, downs, myWins;
     public int[] upgrades = new int[3];
     public boolean computer, playing, exhausted, frozen, tasks;
@@ -43,7 +43,8 @@ public class PacketState implements IMessage {
         buf.writeInt(stamina);
         buf.writeInt(downSeconds);
         buf.writeFloat(work);
-        buf.writeLong(owned);
+        buf.writeLong(owned[0]);
+        buf.writeLong(owned[1]);
         buf.writeInt(balance);
         buf.writeInt(myWins);
         buf.writeInt(downs);
@@ -79,7 +80,8 @@ public class PacketState implements IMessage {
         stamina = buf.readInt();
         downSeconds = buf.readInt();
         work = buf.readFloat();
-        owned = buf.readLong();
+        owned[0] = buf.readLong();
+        owned[1] = buf.readLong();
         balance = buf.readInt();
         myWins = buf.readInt();
         downs = buf.readInt();

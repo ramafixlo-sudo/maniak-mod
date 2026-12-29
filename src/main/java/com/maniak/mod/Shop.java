@@ -61,9 +61,9 @@ public class Shop {
         int id = pool.get(random.nextInt(pool.size()));
         ManiakData data = ManiakData.global();
         ManiakData.Rec rec = data.rec(p.getUniqueID());
-        boolean duplicate = (rec.owned & (1L << id)) != 0;
+        boolean duplicate = Cosmetics.has(rec.owned, id);
         rec.coins -= price - (duplicate ? Math.min(price, ManiakConfig.duplicateCoins) : 0);
-        rec.owned |= 1L << id;
+        Cosmetics.give(rec.owned, id);
         data.markDirty();
         ManiakMod.net.sendTo(new PacketEffect(PacketEffect.CASE, id, duplicate ? 1 : 0, clothing ? 1 : 0, 0), p);
         p.world.playSound(null, p.getPosition(), SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 0.5F, 1.5F);
@@ -74,10 +74,10 @@ public class Shop {
         if (denied(p) || id < 0 || id >= Cosmetics.ALL.size()) return;
         ManiakData data = ManiakData.global();
         ManiakData.Rec rec = data.rec(p.getUniqueID());
-        if ((rec.owned & (1L << id)) != 0) return;
+        if (Cosmetics.has(rec.owned, id)) return;
         int price = Cosmetics.ALL.get(id).clothing ? ManiakConfig.clothingCoins : ManiakConfig.accessoryCoins;
         if (!pay(p, rec, price)) return;
-        rec.owned |= 1L << id;
+        Cosmetics.give(rec.owned, id);
         data.markDirty();
         GameEvents.send(p, -1, false);
     }
@@ -108,7 +108,7 @@ public class Shop {
         if (denied(p) || id < 0 || id >= Cosmetics.ALL.size()) return;
         ManiakData data = ManiakData.global();
         ManiakData.Rec rec = data.rec(p.getUniqueID());
-        if ((rec.owned & (1L << id)) == 0) return;
+        if (!Cosmetics.has(rec.owned, id)) return;
         int slot = Cosmetics.ALL.get(id).slot;
         rec.worn[slot] = rec.worn[slot] == id + 1 ? 0 : id + 1;
         data.markDirty();
