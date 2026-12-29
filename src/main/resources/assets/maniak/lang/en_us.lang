@@ -148,3 +148,4 @@ maniak.loot.title=Что здесь появляется
 maniak.msg.lootone=Лут: ОДИН случайный предмет из списка
 maniak.msg.lootall=Лут: ВСЕ предметы из списка
 maniak.msg.needwrench=Нужен гаечный ключ демонтажа
+maniak.msg.noweapon=Возьмите в руку тесак или Жнеца

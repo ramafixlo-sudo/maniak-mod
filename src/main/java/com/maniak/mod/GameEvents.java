@@ -435,6 +435,16 @@ public class GameEvents {
 
     /** The maniac's strike key. */
     public static void maniacAttack(EntityPlayerMP p) {
+        // the R key swings whatever weapon is held
+        Item held = p.getHeldItemMainhand().getItem();
+        if (isManiac(p) && !isWeapon(held)) {
+            message(p, "maniak.msg.noweapon");
+            return;
+        }
+        if (held == ManiakMod.reaper) {
+            use(p, (ItemUse) held);
+            return;
+        }
         Temp t = temp(p);
         long now = p.world.getTotalWorldTime();
         if (!isManiac(p) || p.isSpectator() || now < t.nextAttack || now < t.frozenUntil) return;
@@ -642,6 +652,7 @@ public class GameEvents {
         // survivors lose hearts, not health, and only to the maniac
         Entity source = e.getSource().getImmediateSource();
         if (!playing || !(source instanceof EntityPlayer) || !isManiac((EntityPlayer) source) || victim.isRiding()) return;
+        if (!isWeapon(((EntityPlayer) source).getHeldItemMainhand().getItem())) return;
         if (victim.world.getTotalWorldTime() >= temp((EntityPlayer) source).frozenUntil) wound(victim);
     }
 
@@ -690,6 +701,11 @@ public class GameEvents {
     public static void noAttack(AttackEntityEvent e) {
         EntityPlayer p = e.getEntityPlayer();
         if (!p.world.isRemote && (isDowned(p) || p.world.getTotalWorldTime() < temp(p).frozenUntil)) e.setCanceled(true);
+    }
+
+    /** Only these take hearts. */
+    private static boolean isWeapon(Item item) {
+        return item == ManiakMod.cleaver || item == ManiakMod.reaper;
     }
 
     private static boolean isManiacTool(Item item) {
