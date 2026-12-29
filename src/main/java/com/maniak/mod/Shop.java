@@ -15,13 +15,30 @@ import java.util.Random;
 public class Shop {
     private static final Random random = new Random();
 
-    /** Spending does not lower the "wins" score, so upgrades stay. */
     public static int balance(EntityPlayerMP p) {
+        return ManiakData.global().rec(p.getUniqueID()).coins;
+    }
+
+    public static int winCount(EntityPlayerMP p) {
         Scoreboard board = p.world.getScoreboard();
         ScoreObjective o = GameEvents.wins(board);
-        if (!board.entityHasObjective(p.getName(), o)) return 0;
-        int wins = board.getOrCreateScore(p.getName(), o).getScorePoints();
-        return Math.max(0, wins - ManiakData.global().rec(p.getUniqueID()).spent);
+        return board.entityHasObjective(p.getName(), o) ? board.getOrCreateScore(p.getName(), o).getScorePoints() : 0;
+    }
+
+    /** Wins become coins. There is no way back. */
+    public static void exchange(EntityPlayerMP p, int amount) {
+        if (denied(p) || amount <= 0) return;
+        if (winCount(p) < amount) {
+            p.sendStatusMessage(new TextComponentTranslation("maniak.msg.nowins"), true);
+            return;
+        }
+        Scoreboard board = p.world.getScoreboard();
+        board.getOrCreateScore(p.getName(), GameEvents.wins(board)).increaseScore(-amount);
+        ManiakData data = ManiakData.global();
+        data.rec(p.getUniqueID()).coins += amount * ManiakConfig.coinsPerWin;
+        data.markDirty();
+        p.world.playSound(null, p.getPosition(), SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, SoundCategory.PLAYERS, 1F, 1F);
+        GameEvents.send(p, -1, false);
     }
 
     private static boolean denied(EntityPlayerMP p) {
@@ -32,9 +49,9 @@ public class Shop {
 
     public static void buy(EntityPlayerMP p, boolean clothing) {
         if (denied(p)) return;
-        int price = clothing ? ManiakConfig.clothingCasePrice : ManiakConfig.accessoryCasePrice;
+        int price = clothing ? ManiakConfig.clothingCaseCoins : ManiakConfig.accessoryCaseCoins;
         if (balance(p) < price) {
-            p.sendStatusMessage(new TextComponentTranslation("maniak.msg.nowins"), true);
+            p.sendStatusMessage(new TextComponentTranslation("maniak.msg.nocoins"), true);
             return;
         }
         List<Integer> pool = new ArrayList<Integer>();
@@ -45,7 +62,7 @@ public class Shop {
         ManiakData data = ManiakData.global();
         ManiakData.Rec rec = data.rec(p.getUniqueID());
         boolean duplicate = (rec.owned & (1L << id)) != 0;
-        rec.spent += price - (duplicate ? Math.min(price, ManiakConfig.duplicateRefund) : 0);
+        rec.coins -= price - (duplicate ? Math.min(price, ManiakConfig.duplicateCoins) : 0);
         rec.owned |= 1L << id;
         data.markDirty();
         ManiakMod.net.sendTo(new PacketEffect(PacketEffect.CASE, id, duplicate ? 1 : 0, clothing ? 1 : 0, 0), p);
@@ -58,7 +75,7 @@ public class Shop {
         ManiakData data = ManiakData.global();
         ManiakData.Rec rec = data.rec(p.getUniqueID());
         if ((rec.owned & (1L << id)) != 0) return;
-        int price = Cosmetics.ALL.get(id).clothing ? ManiakConfig.clothingPrice : ManiakConfig.accessoryPrice;
+        int price = Cosmetics.ALL.get(id).clothing ? ManiakConfig.clothingCoins : ManiakConfig.accessoryCoins;
         if (!pay(p, rec, price)) return;
         rec.owned |= 1L << id;
         data.markDirty();
@@ -70,7 +87,7 @@ public class Shop {
         if (denied(p) || which < 0 || which > 2) return;
         ManiakData data = ManiakData.global();
         ManiakData.Rec rec = data.rec(p.getUniqueID());
-        if (rec.upgrades[which] >= 10 || !pay(p, rec, ManiakConfig.upgradePrice)) return;
+        if (rec.upgrades[which] >= 10 || !pay(p, rec, ManiakConfig.upgradeCoins)) return;
         rec.upgrades[which]++;
         data.markDirty();
         GameEvents.send(p, -1, false);
@@ -78,10 +95,10 @@ public class Shop {
 
     private static boolean pay(EntityPlayerMP p, ManiakData.Rec rec, int price) {
         if (balance(p) < price) {
-            p.sendStatusMessage(new TextComponentTranslation("maniak.msg.nowins"), true);
+            p.sendStatusMessage(new TextComponentTranslation("maniak.msg.nocoins"), true);
             return false;
         }
-        rec.spent += price;
+        rec.coins -= price;
         p.world.playSound(null, p.getPosition(), SoundEvents.ENTITY_PLAYER_LEVELUP, SoundCategory.PLAYERS, 0.5F, 1.5F);
         return true;
     }

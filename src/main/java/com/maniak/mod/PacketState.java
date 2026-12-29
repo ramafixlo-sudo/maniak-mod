@@ -21,7 +21,7 @@ public class PacketState implements IMessage {
     public int genDone, genTotal, pcDone, pcTotal, lives, stamina, downSeconds;
     public float work = -1;
     public long owned;
-    public int balance, downs;
+    public int balance, downs, myWins;
     public int[] upgrades = new int[3];
     public boolean computer, playing, exhausted, frozen, tasks;
     public List<Entry> players = new ArrayList<Entry>();
@@ -45,6 +45,7 @@ public class PacketState implements IMessage {
         buf.writeFloat(work);
         buf.writeLong(owned);
         buf.writeInt(balance);
+        buf.writeInt(myWins);
         buf.writeInt(downs);
         for (int u : upgrades) buf.writeInt(u);
         buf.writeBoolean(computer);
@@ -80,6 +81,7 @@ public class PacketState implements IMessage {
         work = buf.readFloat();
         owned = buf.readLong();
         balance = buf.readInt();
+        myWins = buf.readInt();
         downs = buf.readInt();
         for (int i = 0; i < upgrades.length; i++) upgrades[i] = buf.readInt();
         computer = buf.readBoolean();

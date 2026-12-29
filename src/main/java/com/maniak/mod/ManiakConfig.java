@@ -21,16 +21,18 @@ public class ManiakConfig {
     @Config.Comment("The maniac gets faster with wins, up to maxUpgradeLevel")
     public static int maxUpgradeLevel = 5;
     public static double maniacSpeedPerWin = 0.04;
-    public static int accessoryCasePrice = 2;
-    public static int clothingCasePrice = 1;
-    @Config.Comment("Wins returned when a case gives something already owned")
-    public static int duplicateRefund = 1;
     @Config.Comment("How many times a survivor can be knocked down; the next time is death")
     public static int knockdowns = 2;
-    public static int accessoryPrice = 3;
-    public static int clothingPrice = 2;
-    public static int upgradePrice = 1;
     @Config.Comment("Draw survivors who wear cosmetics with the normal model when Emoticons is installed")
     public static boolean ownModelForCosmetics = true;
+    @Config.Comment("Coins received for one exchanged win")
+    public static int coinsPerWin = 10;
+    public static int accessoryCaseCoins = 20;
+    public static int clothingCaseCoins = 10;
+    @Config.Comment("Coins returned when a case gives something already owned")
+    public static int duplicateCoins = 10;
+    public static int accessoryCoins = 30;
+    public static int clothingCoins = 20;
+    public static int upgradeCoins = 10;
     public static boolean spectatorOnDeath = true;
 }

@@ -6,6 +6,7 @@ import net.minecraft.client.gui.Gui;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.math.RayTraceResult;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 
@@ -37,6 +38,12 @@ public class Hud {
         int h = e.getResolution().getScaledHeight();
 
         topBar(font, s, w);
+        if (!mc.player.isSpectator() && mc.currentScreen == null) counter(font, s, w);
+        RayTraceResult look = mc.objectMouseOver;
+        if (mc.currentScreen == null && look != null && look.typeOfHit == RayTraceResult.Type.BLOCK
+                && mc.world.getBlockState(look.getBlockPos()).getBlock() == ManiakMod.wardrobe) {
+            center(font, I18n.format("maniak.hud.wardrobe"), w / 2, h / 2 + 8, 0xFFFF55);
+        }
         if (s.tasks) task(font, s);
         if (s.playing) vitals(font, s, w, h);
         if (ClientProxy.aimed != null && mc.currentScreen == null) {
@@ -51,6 +58,15 @@ public class Hud {
             int size = Math.max(w, h);
             Gui.drawModalRectWithCustomSizedTexture((w - size) / 2, (h - size) / 2, 0, 0, size, size, size, size);
         }
+    }
+
+    /** Wins and coins in the top right corner. */
+    private static void counter(FontRenderer font, PacketState s, int w) {
+        String wins = I18n.format("maniak.hud.wins", s.myWins), coins = I18n.format("maniak.hud.coins", s.balance);
+        int width = Math.max(font.getStringWidth(wins), font.getStringWidth(coins)) + 10;
+        Gui.drawRect(w - width - 3, 3, w - 3, 27, 0x90000000);
+        font.drawStringWithShadow(wins, w - width + 2, 6, 0xFFD700);
+        font.drawStringWithShadow(coins, w - width + 2, 16, 0x55FFFF);
     }
 
     private static void topBar(FontRenderer font, PacketState s, int screen) {

@@ -1,0 +1,8 @@
+{
+ "parent": "block/orientable",
+ "textures": {
+  "front": "maniak:blocks/wardrobe_lower",
+  "side": "maniak:blocks/wardrobe_side",
+  "top": "maniak:blocks/wardrobe_side"
+ }
+}

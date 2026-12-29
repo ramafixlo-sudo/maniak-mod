@@ -20,7 +20,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew build --no-daemon
-          mv build/libs/modid-1.0.jar build/libs/maniak-4.0.jar
+          mv build/libs/modid-1.0.jar build/libs/maniak-5.0.jar
       - uses: actions/upload-artifact@v4
         with:
           name: maniak-jar
@@ -46,6 +46,9 @@ jobs:
           echo "maniaktask start" >&3
           echo "scoreboard teams list" >&3
           echo "scoreboard objectives list" >&3
+          echo "maniakwins set Tester 5" >&3
+          echo "maniakwins add Tester 2" >&3
+          echo "scoreboard players list Tester" >&3
           sleep 15
           echo stop >&3
           sleep 20

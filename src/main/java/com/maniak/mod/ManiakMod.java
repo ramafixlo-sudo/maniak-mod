@@ -20,7 +20,7 @@ import net.minecraftforge.fml.common.registry.EntityEntry;
 import net.minecraftforge.fml.common.registry.EntityEntryBuilder;
 import net.minecraftforge.fml.relauncher.Side;
 
-@Mod(modid = ManiakMod.ID, name = "Maniak", version = "4.0")
+@Mod(modid = ManiakMod.ID, name = "Maniak", version = "5.0")
 @Mod.EventBusSubscriber(modid = ManiakMod.ID)
 public class ManiakMod {
     public static final String ID = "maniak";
@@ -41,6 +41,7 @@ public class ManiakMod {
     public static final Block computer = named(new BlockMachine(true), "computer");
     public static final Block locker = named(new BlockLocker(), "locker");
     public static final Block gate = named(new BlockGate(), "gate");
+    public static final Block wardrobe = named(new BlockWardrobe(), "wardrobe");
     public static final Block lootSpawn = named(new BlockMarker(true), "loot_spawn");
     public static final Block maniacSpawn = named(new BlockMarker(false), "maniac_spawn");
     public static final Block vent = named(new BlockVent(false), "vent");
@@ -65,7 +66,7 @@ public class ManiakMod {
     public static final Item reaper = use(ItemUse.Kind.REAPER);
 
     static Block[] itemBlocks() {
-        return new Block[]{generator, computer, locker, lootSpawn, maniacSpawn, vent, ventHidden};
+        return new Block[]{generator, computer, locker, lootSpawn, maniacSpawn, vent, ventHidden, wardrobe};
     }
 
     static Item[] plainItems() {
@@ -104,6 +105,7 @@ public class ManiakMod {
     public void serverStarting(FMLServerStartingEvent event) {
         event.registerServerCommand(new CommandTask());
         event.registerServerCommand(new CommandBot());
+        event.registerServerCommand(new CommandWins());
         GameEvents.setup(event.getServer());
     }
 

@@ -87,6 +87,11 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void openWardrobe() {
+        Minecraft.getMinecraft().displayGuiScreen(new ShopScreens.Wardrobe());
+    }
+
+    @Override
     public void openPanel() {
         Minecraft.getMinecraft().displayGuiScreen(new Screens.Panel());
     }

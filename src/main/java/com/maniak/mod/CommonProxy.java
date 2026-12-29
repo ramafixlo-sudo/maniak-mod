@@ -12,6 +12,9 @@ public class CommonProxy {
     public void openPanel() {
     }
 
+    public void openWardrobe() {
+    }
+
     public void state(PacketState message) {
     }
 

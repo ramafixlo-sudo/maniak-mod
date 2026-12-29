@@ -3,6 +3,7 @@ package com.maniak.mod;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.RenderHelper;
@@ -36,39 +37,48 @@ public class ShopScreens {
         private static final String[] UPGRADES = {"medic", "engineer", "runner"};
         private static final int ROWS = 6;
         private static int tab, page;
+        private GuiTextField amount;
 
         @Override
         public void initGui() {
             buttonList.clear();
             int x = width / 2 - 150, y = height / 2 - 100;
-            String[] tabs = {"cases", "items", "upgrades"};
-            for (int i = 0; i < 3; i++) {
-                GuiButton b = new GuiButton(i, x + 6 + i * 73, y + 36, 70, 20, I18n.format("maniak.shop.tab." + tabs[i]));
+            String[] tabs = {"cases", "items", "upgrades", "exchange"};
+            for (int i = 0; i < 4; i++) {
+                GuiButton b = new GuiButton(i, x + 6 + i * 58, y + 36, 56, 20, I18n.format("maniak.shop.tab." + tabs[i]));
                 b.enabled = tab != i;
                 buttonList.add(b);
             }
-            buttonList.add(new GuiButton(3, x + 225, y + 36, 70, 20, I18n.format("maniak.wins.title")));
+            buttonList.add(new GuiButton(9, x + 238, y + 36, 56, 20, I18n.format("maniak.wins.title")));
             buttonList.add(new GuiButton(4, x + 6, y + 176, 140, 20, I18n.format("maniak.wardrobe.title")));
             buttonList.add(new GuiButton(5, x + 154, y + 176, 140, 20, I18n.format("gui.done")));
-            if (tab == 0) {
+            String typed = amount == null ? "1" : amount.getText();
+            amount = new GuiTextField(0, fontRenderer, x + 100, y + 90, 100, 18);
+            amount.setMaxStringLength(6);
+            amount.setText(typed);
+            amount.setFocused(true);
+            if (tab == 3) {
+                buttonList.add(new GuiButton(30, x + 40, y + 130, 105, 20, I18n.format("maniak.shop.exchange")));
+                buttonList.add(new GuiButton(31, x + 155, y + 130, 105, 20, I18n.format("maniak.shop.exchangeall")));
+            } else if (tab == 0) {
                 buttonList.add(new GuiButton(10, x + 30, y + 140, 100, 20,
-                        I18n.format("maniak.shop.buy", ManiakConfig.accessoryCasePrice)));
+                        I18n.format("maniak.shop.buy", ManiakConfig.accessoryCaseCoins)));
                 buttonList.add(new GuiButton(11, x + 170, y + 140, 100, 20,
-                        I18n.format("maniak.shop.buy", ManiakConfig.clothingCasePrice)));
+                        I18n.format("maniak.shop.buy", ManiakConfig.clothingCaseCoins)));
             } else if (tab == 1) {
                 for (int row = 0; row < ROWS; row++) {
                     int id = page * ROWS + row;
                     if (id >= Cosmetics.ALL.size()) break;
-                    int price = Cosmetics.ALL.get(id).clothing ? ManiakConfig.clothingPrice : ManiakConfig.accessoryPrice;
+                    int price = Cosmetics.ALL.get(id).clothing ? ManiakConfig.clothingCoins : ManiakConfig.accessoryCoins;
                     buttonList.add(new GuiButton(100 + id, x + 214, y + 60 + row * 16, 80, 16,
                             I18n.format("maniak.shop.price", price)));
                 }
                 buttonList.add(new GuiButton(6, x + 6, y + 156, 30, 18, "<"));
                 buttonList.add(new GuiButton(7, x + 264, y + 156, 30, 18, ">"));
-            } else {
+            } else if (tab == 2) {
                 for (int i = 0; i < 3; i++) {
                     buttonList.add(new GuiButton(20 + i, x + 214, y + 66 + i * 34, 80, 20,
-                            I18n.format("maniak.shop.price", ManiakConfig.upgradePrice)));
+                            I18n.format("maniak.shop.price", ManiakConfig.upgradeCoins)));
                 }
             }
         }
@@ -86,18 +96,48 @@ public class ShopScreens {
         protected void actionPerformed(GuiButton b) throws IOException {
             int pages = (Cosmetics.ALL.size() + ROWS - 1) / ROWS;
             if (b.id >= 100) ManiakMod.net.sendToServer(new PacketAction(PacketAction.BUY_ITEM, b.id - 100));
+            else if (b.id == 30) exchange(typed());
+            else if (b.id == 31) exchange(ClientProxy.state.myWins);
             else if (b.id >= 20) ManiakMod.net.sendToServer(new PacketAction(PacketAction.UPGRADE, b.id - 20));
             else if (b.id >= 10) ManiakMod.net.sendToServer(new PacketAction(PacketAction.BUY, b.id - 10));
-            else if (b.id < 3) {
+            else if (b.id < 4) {
                 tab = b.id;
                 initGui();
-            } else if (b.id == 3) mc.displayGuiScreen(new Screens.Wins());
+            } else if (b.id == 9) mc.displayGuiScreen(new Screens.Wins());
             else if (b.id == 4) mc.displayGuiScreen(new Wardrobe());
             else if (b.id == 5) mc.displayGuiScreen(null);
             else {
                 page = (page + (b.id == 6 ? pages - 1 : 1)) % pages;
                 initGui();
             }
+        }
+
+        private int typed() {
+            try {
+                return Integer.parseInt(amount.getText());
+            } catch (NumberFormatException e) {
+                return 0;
+            }
+        }
+
+        private void exchange(int wins) {
+            if (wins > 0) ManiakMod.net.sendToServer(new PacketAction(PacketAction.EXCHANGE, wins));
+        }
+
+        @Override
+        protected void keyTyped(char c, int key) throws IOException {
+            // digits and editing keys go to the field, the rest (Escape) to the screen
+            if (tab == 3 && (Character.isDigit(c) || key == 14 || key == 203 || key == 205 || key == 211)) {
+                amount.textboxKeyTyped(c, key);
+            } else {
+                super.keyTyped(c, key);
+            }
+        }
+
+        @Override
+        protected void mouseClicked(int mouseX, int mouseY, int button) throws IOException {
+            super.mouseClicked(mouseX, mouseY, button);
+            if (tab == 3 && amount != null) amount.mouseClicked(mouseX, mouseY, button);
         }
 
         private void caseIcon(int x, int y, int color) {
@@ -114,7 +154,8 @@ public class ShopScreens {
             drawRect(x, y, x + 300, y + 200, 0xF0101018);
             drawRect(x, y, x + 300, y + 16, 0xFF2A55CC);
             Hud.center(fontRenderer, I18n.format("maniak.shop.title"), x + 150, y + 4, 0xFFFFFF);
-            Hud.center(fontRenderer, I18n.format("maniak.shop.balance", ClientProxy.state.balance), x + 150, y + 22, 0xFFD700);
+            Hud.center(fontRenderer, I18n.format("maniak.shop.balance", ClientProxy.state.balance, ClientProxy.state.myWins),
+                    x + 150, y + 22, 0xFFD700);
             if (tab == 0) {
                 caseIcon(x + 50, y + 75, 0xFF7A4FC0);
                 caseIcon(x + 190, y + 75, 0xFF2E8B57);
@@ -128,6 +169,11 @@ public class ShopScreens {
                     fontRenderer.drawStringWithShadow(name(id), x + 14, y + 64 + row * 16, 0xFFFFFF);
                 }
                 Hud.center(fontRenderer, (page + 1) + " / " + (Cosmetics.ALL.size() + ROWS - 1) / ROWS, x + 150, y + 161, 0xAAAAAA);
+            } else if (tab == 3) {
+                Hud.center(fontRenderer, I18n.format("maniak.shop.rate", ManiakConfig.coinsPerWin), x + 150, y + 68, 0xFFFFFF);
+                amount.drawTextBox();
+                Hud.center(fontRenderer, "= " + typed() * ManiakConfig.coinsPerWin, x + 150, y + 114, 0xFFD700);
+                Hud.center(fontRenderer, I18n.format("maniak.shop.oneway"), x + 150, y + 158, 0xFF7777);
             } else {
                 for (int i = 0; i < 3; i++) {
                     int level = ClientProxy.state.upgrades[i];

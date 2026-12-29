@@ -912,8 +912,6 @@ public class GameEvents {
         for (Score score : new ArrayList<Score>(board.getSortedScores(o))) {
             board.removeObjectiveFromEntity(score.getPlayerName(), o);
         }
-        for (ManiakData.Rec rec : ManiakData.global().players.values()) rec.spent = 0;
-        ManiakData.global().markDirty();
     }
 
     // ---------------------------------------------------------------- sync
@@ -941,6 +939,7 @@ public class GameEvents {
         s.tasks = global.tasks;
         s.owned = mine.owned;
         s.balance = Shop.balance(to);
+        s.myWins = Shop.winCount(to);
         s.downs = mine.downs;
         s.upgrades = mine.upgrades.clone();
 
