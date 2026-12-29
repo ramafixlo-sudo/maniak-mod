@@ -35,7 +35,9 @@ import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
+import net.minecraftforge.event.entity.item.ItemTossEvent;
 import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
+import net.minecraftforge.event.entity.player.PlayerDropsEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.Mod;
@@ -75,6 +77,7 @@ public class GameEvents {
     /** Crawlers who entered through a vent stand up by themselves once outside. */
     private static final Set<UUID> fromVent = new HashSet<UUID>();
     private static final Random random = new Random();
+    private static final Map<UUID, List<ItemStack>> keptTools = new HashMap<UUID, List<ItemStack>>();
     private static int ticks;
 
     private static Temp temp(EntityLivingBase p) {
@@ -683,6 +686,39 @@ public class GameEvents {
         if (!p.world.isRemote && (isDowned(p) || p.world.getTotalWorldTime() < temp(p).frozenUntil)) e.setCanceled(true);
     }
 
+    private static boolean isManiacTool(Item item) {
+        return item == ManiakMod.phase || item == ManiakMod.scream || item == ManiakMod.reaper
+                || item == ManiakMod.cleaver;
+    }
+
+    /** The maniac cannot throw away abilities or weapons (creative can). */
+    @SubscribeEvent
+    public static void noToss(ItemTossEvent e) {
+        EntityPlayer p = e.getPlayer();
+        ItemStack stack = e.getEntityItem().getItem();
+        if (p.world.isRemote || p.isCreative() || !isManiac(p) || !isManiacTool(stack.getItem())) return;
+        e.setCanceled(true);
+        p.inventory.addItemStackToInventory(stack.copy());
+        ((EntityPlayerMP) p).sendContainerToPlayer(p.inventoryContainer);
+        message(p, "maniak.msg.notoss");
+    }
+
+    /** Nor lose them on death: they come back on respawn. */
+    @SubscribeEvent
+    public static void keepTools(PlayerDropsEvent e) {
+        EntityPlayer p = e.getEntityPlayer();
+        if (p.world.isRemote || !isManiac(p)) return;
+        List<ItemStack> saved = new ArrayList<ItemStack>();
+        for (java.util.Iterator<EntityItem> it = e.getDrops().iterator(); it.hasNext(); ) {
+            ItemStack stack = it.next().getItem();
+            if (isManiacTool(stack.getItem())) {
+                saved.add(stack.copy());
+                it.remove();
+            }
+        }
+        if (!saved.isEmpty()) keptTools.put(p.getUniqueID(), saved);
+    }
+
     /** Dropped items never despawn and are only picked up by right click. */
     @SubscribeEvent
     public static void itemSpawn(EntityJoinWorldEvent e) {
@@ -730,6 +766,10 @@ public class GameEvents {
     public static void respawn(PlayerEvent.PlayerRespawnEvent e) {
         if (!(e.player instanceof EntityPlayerMP)) return;
         EntityPlayerMP p = (EntityPlayerMP) e.player;
+        List<ItemStack> saved = keptTools.remove(p.getUniqueID());
+        if (saved != null) {
+            for (ItemStack stack : saved) p.inventory.addItemStackToInventory(stack);
+        }
         if (isManiac(p)) sendToSpawn(p);
         else if (ManiakConfig.spectatorOnDeath && ManiakData.global().rec(p.getUniqueID()).dead) {
             p.setGameType(GameType.SPECTATOR);
