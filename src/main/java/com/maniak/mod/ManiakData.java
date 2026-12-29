@@ -8,9 +8,11 @@ import net.minecraft.world.World;
 import net.minecraft.world.storage.WorldSavedData;
 import net.minecraftforge.fml.common.FMLCommonHandler;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -52,7 +54,9 @@ public class ManiakData extends WorldSavedData {
     public final Set<BlockPos> spawns = new LinkedHashSet<BlockPos>();
     public final Map<UUID, Rec> players = new HashMap<UUID, Rec>();
     /** Loot spots set up for one particular item. */
-    public final Map<BlockPos, ItemStack> lootItems = new HashMap<BlockPos, ItemStack>();
+    public final Map<BlockPos, List<ItemStack>> lootItems = new HashMap<BlockPos, List<ItemStack>>();
+    /** Spots that spawn one random entry of their list instead of all of them. */
+    public final Set<BlockPos> lootOneOf = new LinkedHashSet<BlockPos>();
     public boolean tasks;
 
     public ManiakData() {
@@ -162,11 +166,16 @@ public class ManiakData extends WorldSavedData {
             System.arraycopy(up, 0, r.upgrades, 0, Math.min(up.length, r.upgrades.length));
         }
         tasks = tag.getBoolean("tasks");
+        readSet(tag, "lootOneOf", lootOneOf);
         lootItems.clear();
         NBTTagList li = tag.getTagList("lootItems", 10);
         for (int i = 0; i < li.tagCount(); i++) {
             NBTTagCompound c = li.getCompoundTagAt(i);
-            lootItems.put(BlockPos.fromLong(c.getLong("pos")), new ItemStack(c.getCompoundTag("item")));
+            List<ItemStack> stacks = new ArrayList<ItemStack>();
+            if (c.hasKey("item")) stacks.add(new ItemStack(c.getCompoundTag("item"))); // saved by 5.0
+            NBTTagList items = c.getTagList("items", 10);
+            for (int k = 0; k < items.tagCount(); k++) stacks.add(new ItemStack(items.getCompoundTagAt(k)));
+            lootItems.put(BlockPos.fromLong(c.getLong("pos")), stacks);
         }
     }
 
@@ -204,12 +213,15 @@ public class ManiakData extends WorldSavedData {
         tag.setTag("players", p);
         tag.setBoolean("tasks", tasks);
         NBTTagList li = new NBTTagList();
-        for (Map.Entry<BlockPos, ItemStack> e : lootItems.entrySet()) {
+        for (Map.Entry<BlockPos, List<ItemStack>> e : lootItems.entrySet()) {
             NBTTagCompound c = new NBTTagCompound();
             c.setLong("pos", e.getKey().toLong());
-            c.setTag("item", e.getValue().writeToNBT(new NBTTagCompound()));
+            NBTTagList items = new NBTTagList();
+            for (ItemStack stack : e.getValue()) items.appendTag(stack.writeToNBT(new NBTTagCompound()));
+            c.setTag("items", items);
             li.appendTag(c);
         }
+        writeSet(tag, "lootOneOf", lootOneOf);
         tag.setTag("lootItems", li);
         return tag;
     }

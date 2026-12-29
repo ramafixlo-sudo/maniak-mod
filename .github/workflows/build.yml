@@ -20,7 +20,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew build --no-daemon
-          mv build/libs/modid-1.0.jar build/libs/maniak-5.0.jar
+          mv build/libs/modid-1.0.jar build/libs/maniak-6.0.jar
       - uses: actions/upload-artifact@v4
         with:
           name: maniak-jar

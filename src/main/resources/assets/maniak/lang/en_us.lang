@@ -96,8 +96,6 @@ item.maniak.cleaver.name=Тесак маньяка
 item.maniak.reaper.name=Призрачный Жнец
 entity.maniak.bot.name=Бот
 maniak.msg.notarget=Перед вами нет выжившего
-maniak.msg.lootset=Здесь будет появляться: %s
-maniak.msg.lootrandom=Здесь будет случайный лут
 maniak.hud.downs=Падений осталось: %s
 maniak.panel.loot=Обновить лут
 maniak.panel.revive=Воскресить всех
@@ -145,3 +143,8 @@ maniak.shop.exchangeall=Обменять все
 maniak.shop.rate=1 победа = %s монет. Сколько побед обменять?
 maniak.shop.oneway=Обратно обменять нельзя!
 maniak.msg.nocoins=Не хватает монет
+item.maniak.wrench.name=Гаечный ключ демонтажа
+maniak.loot.title=Что здесь появляется
+maniak.msg.lootone=Лут: ОДИН случайный предмет из списка
+maniak.msg.lootall=Лут: ВСЕ предметы из списка
+maniak.msg.needwrench=Нужен гаечный ключ демонтажа

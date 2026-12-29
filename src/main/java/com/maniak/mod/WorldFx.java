@@ -64,6 +64,10 @@ public class WorldFx {
     static void tick(Minecraft mc) {
         for (Iterator<Fx> it = list.iterator(); it.hasNext(); ) {
             Fx fx = it.next();
+            if (fx.packet.type == PacketEffect.ELECTRO) {
+                electroParticles(mc, it, fx);
+                continue;
+            }
             if (fx.packet.type == PacketEffect.GHOST) {
                 if (fx.age() > 600) it.remove();
                 else for (int i = 0; i < 12; i++) {
@@ -90,6 +94,47 @@ public class WorldFx {
         }
     }
 
+    /** The packet's x carries the duration in ticks. */
+    private static void electroParticles(Minecraft mc, Iterator<Fx> it, Fx fx) {
+        Entity target = mc.world.getEntityByID(fx.packet.value);
+        if (fx.age() > fx.packet.x * 50) {
+            it.remove();
+            return;
+        }
+        if (target == null) return;
+        for (int i = 0; i < 14; i++) {
+            mc.world.spawnParticle(i % 3 == 0 ? EnumParticleTypes.FIREWORKS_SPARK : EnumParticleTypes.CRIT_MAGIC,
+                    target.posX + (mc.world.rand.nextDouble() - 0.5) * (target.width + 0.3),
+                    target.posY + mc.world.rand.nextDouble() * target.height,
+                    target.posZ + (mc.world.rand.nextDouble() - 0.5) * (target.width + 0.3),
+                    0, 0, 0);
+        }
+    }
+
+    /** Jagged lightning crawling over the body, redrawn many times a second. */
+    private static void arcs(Fx fx, float partial, double vx, double vy, double vz) {
+        Entity target = Minecraft.getMinecraft().world.getEntityByID(fx.packet.value);
+        if (target == null) return;
+        double x = target.lastTickPosX + (target.posX - target.lastTickPosX) * partial - vx;
+        double y = target.lastTickPosY + (target.posY - target.lastTickPosY) * partial - vy;
+        double z = target.lastTickPosZ + (target.posZ - target.lastTickPosZ) * partial - vz;
+        java.util.Random random = new java.util.Random(Minecraft.getSystemTime() / 70);
+        GL11.glLineWidth(3F);
+        for (int bolt = 0; bolt < 9; bolt++) {
+            BufferBuilder buffer = begin(GL11.GL_LINE_STRIP);
+            double angle = random.nextDouble() * Math.PI * 2, height = random.nextDouble() * target.height;
+            for (int i = 0; i < 6; i++) {
+                angle += random.nextDouble() - 0.3;
+                height = Math.max(0, Math.min(target.height, height + (random.nextDouble() - 0.5) * 0.7));
+                double radius = target.width * 0.55 + random.nextDouble() * 0.25;
+                buffer.pos(x + Math.cos(angle) * radius, y + height, z + Math.sin(angle) * radius)
+                        .color(i % 2 == 0 ? 0.4F : 1F, 0.9F, 1F, 1F).endVertex();
+            }
+            Tessellator.getInstance().draw();
+        }
+        GL11.glLineWidth(1F);
+    }
+
     @SubscribeEvent
     public void render(RenderWorldLastEvent e) {
         if (list.isEmpty()) return;
@@ -105,6 +150,10 @@ public class WorldFx {
         GlStateManager.enableBlend();
         for (Fx fx : list) {
             if (fx.packet.type == PacketEffect.GHOST) continue;
+            if (fx.packet.type == PacketEffect.ELECTRO) {
+                arcs(fx, p, vx, vy, vz);
+                continue;
+            }
             boolean hell = fx.packet.type == PacketEffect.HELL;
             double x = fx.packet.x - vx, y = fx.packet.y - vy + 0.04, z = fx.packet.z - vz;
             double spin = fx.age() / 900.0;

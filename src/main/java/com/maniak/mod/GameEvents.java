@@ -39,6 +39,7 @@ import net.minecraftforge.event.entity.item.ItemTossEvent;
 import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
 import net.minecraftforge.event.entity.player.PlayerDropsEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.world.BlockEvent;
 import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
@@ -383,6 +384,11 @@ public class GameEvents {
         return true;
     }
 
+    /** Sparks all over the maniac for as long as the shocker works. */
+    static void electrocute(EntityLivingBase victim, int duration) {
+        effectToAll(victim.getServer(), new PacketEffect(PacketEffect.ELECTRO, victim.getEntityId(), duration, 0, 0));
+    }
+
     private static void effectToAll(MinecraftServer server, PacketEffect packet) {
         for (EntityPlayerMP p : server.getPlayerList().getPlayers()) ManiakMod.net.sendTo(packet, p);
     }
@@ -719,6 +725,16 @@ public class GameEvents {
         if (!saved.isEmpty()) keptTools.put(p.getUniqueID(), saved);
     }
 
+    /** Generators and computers: survival cannot break them at all, creative only with the wrench. */
+    @SubscribeEvent
+    public static void protectMachines(BlockEvent.BreakEvent e) {
+        if (!(e.getState().getBlock() instanceof BlockMachine)) return;
+        EntityPlayer p = e.getPlayer();
+        if (p.isCreative() && p.getHeldItemMainhand().getItem() == ManiakMod.wrench) return;
+        e.setCanceled(true);
+        if (p.isCreative()) message(p, "maniak.msg.needwrench");
+    }
+
     /** Dropped items never despawn and are only picked up by right click. */
     @SubscribeEvent
     public static void itemSpawn(EntityJoinWorldEvent e) {
@@ -785,7 +801,7 @@ public class GameEvents {
 
     private static boolean isGameItem(Item item) {
         return item.getRegistryName() != null && item.getRegistryName().getResourceDomain().equals(ManiakMod.ID)
-                && item != ManiakMod.panel && item != ManiakMod.gatePlacer && item != ManiakMod.phase
+                && item != ManiakMod.panel && item != ManiakMod.wrench && item != ManiakMod.gatePlacer && item != ManiakMod.phase
                 && item != ManiakMod.scream && item != ManiakMod.cleaver && item != ManiakMod.reaper && item != ManiakMod.horns && item != ManiakMod.mask
                 && item != ManiakMod.backpack && item != ManiakMod.headlamp && !(item instanceof net.minecraft.item.ItemBlock);
     }
@@ -876,15 +892,21 @@ public class GameEvents {
         List<BlockPos> free = new ArrayList<BlockPos>();
         int fuel = data.total(false) * ManiakConfig.generatorFuel;
         for (BlockPos pos : data.loot) {
-            ItemStack set = data.lootItems.get(pos);
-            if (set == null) {
+            List<ItemStack> set = data.lootItems.get(pos);
+            if (set == null || set.isEmpty()) {
                 free.add(pos);
-            } else if (set.getItem() == ManiakMod.canister) {
-                int can = 100 + random.nextInt(101);
-                fuel -= can;
-                drop(world, pos, ItemCanister.create(can));
-            } else {
-                drop(world, pos, set.copy());
+                continue;
+            }
+            if (data.lootOneOf.contains(pos)) set = Collections.singletonList(set.get(random.nextInt(set.size())));
+            for (ItemStack stack : set) {
+                if (stack.getItem() != ManiakMod.canister) {
+                    drop(world, pos, stack.copy());
+                    continue;
+                }
+                // a can without a set amount gets a random one
+                ItemStack can = stack.hasTagCompound() ? stack.copy() : ItemCanister.create(100 + random.nextInt(101));
+                fuel -= ItemCanister.fuel(can);
+                drop(world, pos, can);
             }
         }
         Item[] extra = {ManiakMod.bandage, ManiakMod.medkit, ManiakMod.toolbox, ManiakMod.hackchip,

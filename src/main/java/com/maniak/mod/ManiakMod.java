@@ -20,7 +20,7 @@ import net.minecraftforge.fml.common.registry.EntityEntry;
 import net.minecraftforge.fml.common.registry.EntityEntryBuilder;
 import net.minecraftforge.fml.relauncher.Side;
 
-@Mod(modid = ManiakMod.ID, name = "Maniak", version = "5.0")
+@Mod(modid = ManiakMod.ID, name = "Maniak", version = "6.0")
 @Mod.EventBusSubscriber(modid = ManiakMod.ID)
 public class ManiakMod {
     public static final String ID = "maniak";
@@ -63,6 +63,7 @@ public class ManiakMod {
     public static final Item backpack = use(ItemUse.Kind.BACKPACK);
     public static final Item headlamp = use(ItemUse.Kind.HEADLAMP);
     public static final Item cleaver = named(new ItemBoost(), "cleaver");
+    public static final Item wrench = named(new ItemBoost(), "wrench");
     public static final Item reaper = use(ItemUse.Kind.REAPER);
 
     static Block[] itemBlocks() {
@@ -71,7 +72,7 @@ public class ManiakMod {
 
     static Item[] plainItems() {
         return new Item[]{gatePlacer, panel, stunner, toolbox, hackchip, canister, bandage, medkit, cross,
-                phase, scream, horns, mask, backpack, headlamp, cleaver, reaper};
+                phase, scream, horns, mask, backpack, headlamp, cleaver, reaper, wrench};
     }
 
     private static Item use(ItemUse.Kind kind) {

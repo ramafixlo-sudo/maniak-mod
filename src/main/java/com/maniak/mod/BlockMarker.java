@@ -4,7 +4,6 @@ import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.text.TextComponentTranslation;
@@ -26,24 +25,24 @@ public class BlockMarker extends Block {
         setResistance(6000000F);
     }
 
-    /** Creative: right click with an item to make this spot spawn it, with an empty hand to make it random. */
+    /**
+     * Creative: right click opens the list of items this spot spawns (empty list = random loot).
+     * Shift + right click with an empty hand switches between "all of them" and "one of them".
+     */
     @Override
     public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
                                     EnumHand hand, EnumFacing side, float x, float y, float z) {
         if (!loot || !player.isCreative()) return false;
         if (world.isRemote || hand != EnumHand.MAIN_HAND) return true;
         ManiakData data = ManiakData.get(world);
-        ItemStack held = player.getHeldItemMainhand();
-        if (held.isEmpty()) {
-            data.lootItems.remove(pos);
-            player.sendStatusMessage(new TextComponentTranslation("maniak.msg.lootrandom"), true);
+        if (player.isSneaking()) {
+            boolean one = !data.lootOneOf.remove(pos);
+            if (one) data.lootOneOf.add(pos.toImmutable());
+            data.markDirty();
+            player.sendStatusMessage(new TextComponentTranslation(one ? "maniak.msg.lootone" : "maniak.msg.lootall"), true);
         } else {
-            ItemStack copy = held.copy();
-            copy.setCount(1);
-            data.lootItems.put(pos.toImmutable(), copy);
-            player.sendStatusMessage(new TextComponentTranslation("maniak.msg.lootset", copy.getDisplayName()), true);
+            player.displayGUIChest(new LootMenu(data, pos));
         }
-        data.markDirty();
         return true;
     }
 
@@ -61,6 +60,7 @@ public class BlockMarker extends Block {
             ManiakData data = ManiakData.get(world);
             (loot ? data.loot : data.spawns).remove(pos);
             data.lootItems.remove(pos);
+            data.lootOneOf.remove(pos);
             data.markDirty();
         }
         super.breakBlock(world, pos, state);
