@@ -167,6 +167,7 @@ public class GameEvents {
         temps.clear();
         crawling.clear();
         Capture.clear();
+        Lobby.clear();
         Scoreboard board = server.getWorld(0).getScoreboard();
         team(board, MANIAC, TextFormatting.DARK_RED);
         team(board, SURVIVOR, TextFormatting.GREEN);
@@ -271,6 +272,14 @@ public class GameEvents {
             world.setBlockState(pos, state.withProperty(BlockMachine.DONE, true), 3);
         }
         updateBlocks(world, data);
+        ManiakData.Machine machine = data.machines.get(pos);
+        if (machine != null && !machine.computer) {
+            // every survivor gets the news across the screen
+            PacketEffect banner = new PacketEffect(PacketEffect.BANNER, data.done(false), data.total(false), 0, 0);
+            for (EntityPlayerMP p : world.getMinecraftServer().getPlayerList().getPlayers()) {
+                if (!isManiac(p)) ManiakMod.net.sendTo(banner, p);
+            }
+        }
     }
 
     /** Opens gates and switches computer screens to match the progress. */
@@ -919,8 +928,82 @@ public class GameEvents {
         global.markDirty();
     }
 
+    /** "all" is everything except the wins. */
+    public static void resetPart(MinecraftServer server, String what) {
+        boolean all = what.equals("all");
+        if (all || what.equals("progress")) reset(server);
+        if (all || what.equals("players")) reviveAll(server);
+        if (all || what.equals("shop")) {
+            ManiakData global = ManiakData.global();
+            for (ManiakData.Rec rec : global.players.values()) {
+                rec.coins = 0;
+                rec.owned[0] = rec.owned[1] = 0;
+                java.util.Arrays.fill(rec.worn, 0);
+                java.util.Arrays.fill(rec.upgrades, 0);
+            }
+            global.markDirty();
+        }
+        if (what.equals("loot")) {
+            for (WorldServer world : server.worlds) refreshLoot(world, ManiakData.get(world));
+        }
+    }
+
     public static void reset(EntityPlayerMP sender) {
-        MinecraftServer server = sender.mcServer;
+        reset(sender.mcServer);
+    }
+
+    /** Teams, spawns (one survivor per spawn block), tools, then the intro. */
+    public static boolean startRound(MinecraftServer server, String maniacName) {
+        WorldServer world = server.getWorld(0);
+        ManiakData data = ManiakData.get(world);
+        List<EntityPlayerMP> survivors = new ArrayList<EntityPlayerMP>();
+        EntityPlayerMP maniac = null;
+        for (EntityPlayerMP p : server.getPlayerList().getPlayers()) {
+            if (p.getName().equals(maniacName)) maniac = p;
+            else survivors.add(p);
+        }
+        if (maniac == null) return false;
+        List<BlockPos> spots = new ArrayList<BlockPos>(data.playerSpawns);
+        if (!spots.isEmpty() && spots.size() < survivors.size()) {
+            for (EntityPlayerMP p : server.getPlayerList().getPlayers()) {
+                p.sendMessage(new TextComponentTranslation("maniak.msg.nospawns", spots.size(), survivors.size()));
+            }
+            return false;
+        }
+        Scoreboard board = world.getScoreboard();
+        board.addPlayerToTeam(maniac.getName(), MANIAC);
+        for (EntityPlayerMP p : survivors) board.addPlayerToTeam(p.getName(), SURVIVOR);
+        for (EntityPlayerMP p : server.getPlayerList().getPlayers()) {
+            if (p.dimension != 0) p.changeDimension(0);
+            p.setGameType(GameType.SURVIVAL);
+        }
+        reset(server);
+        Collections.shuffle(spots, random);
+        for (int i = 0; i < survivors.size(); i++) {
+            EntityPlayerMP p = server.getPlayerList().getPlayerByUsername(survivors.get(i).getName());
+            if (!spots.isEmpty()) {
+                BlockPos pos = spots.get(i);
+                p.setPositionAndUpdate(pos.getX() + 0.5, pos.getY() + 0.1, pos.getZ() + 0.5);
+            }
+        }
+        maniac = server.getPlayerList().getPlayerByUsername(maniacName);
+        for (Item tool : new Item[]{ManiakMod.cleaver, ManiakMod.chainsaw, ManiakMod.sack, ManiakMod.scream, ManiakMod.phase}) {
+            if (!maniac.inventory.hasItemStack(new ItemStack(tool))) {
+                maniac.inventory.addItemStackToInventory(new ItemStack(tool));
+            }
+        }
+        data.tasks = true;
+        data.markDirty();
+        for (EntityPlayerMP p : server.getPlayerList().getPlayers()) {
+            freeze(p, 200);
+            ManiakMod.net.sendTo(new PacketEffect(PacketEffect.INTRO, 0, 0, 0, 0), p);
+        }
+        // the maniac rises from his pentagram once everybody can see again
+        temp(maniac).sinkUntil = now(maniac) + 200;
+        return true;
+    }
+
+    private static void reset(MinecraftServer server) {
         Scoreboard board = server.getWorld(0).getScoreboard();
         ScorePlayerTeam winners = board.getTeam(WINNERS);
         if (winners != null) {

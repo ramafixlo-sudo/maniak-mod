@@ -47,6 +47,7 @@ public class ClientProxy extends CommonProxy {
     private final KeyBinding shopKey = new KeyBinding("key.maniak.shop", Keyboard.KEY_K, "Maniak");
     private final KeyBinding wardrobeKey = new KeyBinding("key.maniak.wardrobe", Keyboard.KEY_G, "Maniak");
     private final KeyBinding crawlKey = new KeyBinding("key.maniak.crawl", Keyboard.KEY_Z, "Maniak");
+    private final KeyBinding lobbyKey = new KeyBinding("key.maniak.lobby", Keyboard.KEY_L, "Maniak");
     private final KeyBinding attackKey = new KeyBinding("key.maniak.attack", Keyboard.KEY_R, "Maniak");
 
     /** Own player model, used when another mod would hide our poses or cosmetics. */
@@ -89,10 +90,34 @@ public class ClientProxy extends CommonProxy {
         ClientRegistry.registerKeyBinding(wardrobeKey);
         ClientRegistry.registerKeyBinding(crawlKey);
         ClientRegistry.registerKeyBinding(attackKey);
+        ClientRegistry.registerKeyBinding(lobbyKey);
         ClientRegistry.bindTileEntitySpecialRenderer(TileGate.class, new RenderGate());
         for (RenderPlayer render : Minecraft.getMinecraft().getRenderManager().getSkinMap().values()) {
             render.addLayer(new LayerAccessories(render, render.getMainModel()));
         }
+    }
+
+    @Override
+    public void lobby(final PacketLobby message) {
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.addScheduledTask(() -> {
+            boolean opened = message.open && !GuiLobby.state.open;
+            GuiLobby.state = message;
+            if (mc.currentScreen instanceof GuiLobby) {
+                if (!message.open) mc.displayGuiScreen(null);
+            } else if (message.open && (opened || message.show)) {
+                mc.displayGuiScreen(new GuiLobby());
+            }
+        });
+    }
+
+    @SubscribeEvent
+    public void inventory(net.minecraftforge.client.event.GuiOpenEvent e) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.player == null || mc.player.isCreative() || mc.player.isSpectator()
+                || !(e.getGui() instanceof net.minecraft.client.gui.inventory.GuiInventory)) return;
+        PacketState.Entry me = state.entry(mc.player.getName());
+        if (me != null && me.team <= 1) e.setGui(new GuiSlimInventory(mc.player));
     }
 
     @Override
@@ -131,6 +156,13 @@ public class ClientProxy extends CommonProxy {
                 mc.displayGuiScreen(new GuiMinigame(m.value));
             } else if (m.type == PacketEffect.SCREAM) {
                 Hud.screamUntil = Minecraft.getSystemTime() + 1500;
+            } else if (m.type == PacketEffect.BANNER) {
+                Hud.bannerDone = m.value;
+                Hud.bannerTotal = (int) m.x;
+                Hud.bannerStart = Minecraft.getSystemTime();
+            } else if (m.type == PacketEffect.INTRO) {
+                Intro.start = Minecraft.getSystemTime();
+                mc.displayGuiScreen(null);
             } else if (m.type == PacketEffect.PEPPER) {
                 Hud.pepperUntil = Minecraft.getSystemTime() + 6000;
             } else if (m.type == PacketEffect.CASE) {
@@ -205,6 +237,7 @@ public class ClientProxy extends CommonProxy {
         Minecraft mc = Minecraft.getMinecraft();
         if (shopKey.isPressed()) mc.displayGuiScreen(new ShopScreens.Store());
         if (wardrobeKey.isPressed()) mc.displayGuiScreen(new ShopScreens.Wardrobe());
+        if (lobbyKey.isPressed()) ManiakMod.net.sendToServer(new PacketAction(PacketAction.LOBBY, 0));
         if (crawlKey.isPressed()) ManiakMod.net.sendToServer(new PacketAction(PacketAction.CRAWL, 0));
         if (attackKey.isPressed() && mc.player != null) {
             PacketState.Entry me = state.entry(mc.player.getName());

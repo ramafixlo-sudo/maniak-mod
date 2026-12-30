@@ -9,39 +9,41 @@ import java.io.IOException;
 public class Screens {
     /** Admin panel. */
     public static class Panel extends GuiScreen {
-        private static final String[] LABELS = {"reset", "loot", "revive", "resetwins", "botadd", "botremove"};
+        private static final String[] LABELS = {"reset", "loot", "revive", "resetwins", "botadd", "botremove",
+                "lobby", "resetkeep"};
         private static final int[] ACTIONS = {PacketAction.RESET, PacketAction.REFRESH_LOOT, PacketAction.REVIVE,
-                PacketAction.RESET_WINS, PacketAction.BOT_ADD, PacketAction.BOT_REMOVE};
+                PacketAction.RESET_WINS, PacketAction.BOT_ADD, PacketAction.BOT_REMOVE,
+                PacketAction.LOBBY, PacketAction.RESET_KEEP};
 
         @Override
         public void initGui() {
             for (int i = 0; i < LABELS.length; i++) {
-                GuiButton b = new GuiButton(i, width / 2 - 152 + (i % 2) * 154, height / 2 - 24 + (i / 2) * 24, 150, 20,
+                GuiButton b = new GuiButton(i, width / 2 - 152 + (i % 2) * 154, height / 2 - 36 + (i / 2) * 22, 150, 20,
                         I18n.format("maniak.panel." + LABELS[i]));
                 b.enabled = mc.player.isCreative();
                 buttonList.add(b);
             }
-            buttonList.add(new GuiButton(10, width / 2 - 152, height / 2 + 52, 150, 20, I18n.format("maniak.wins.title")));
-            buttonList.add(new GuiButton(11, width / 2 + 2, height / 2 + 52, 150, 20, I18n.format("gui.done")));
+            buttonList.add(new GuiButton(30, width / 2 - 152, height / 2 + 56, 150, 20, I18n.format("maniak.wins.title")));
+            buttonList.add(new GuiButton(31, width / 2 + 2, height / 2 + 56, 150, 20, I18n.format("gui.done")));
         }
 
         @Override
         protected void actionPerformed(GuiButton button) throws IOException {
             if (button.id < ACTIONS.length) ManiakMod.net.sendToServer(new PacketAction(ACTIONS[button.id], 0));
-            else if (button.id == 10) mc.displayGuiScreen(new Wins());
+            else if (button.id == 30) mc.displayGuiScreen(new Wins());
             else mc.displayGuiScreen(null);
         }
 
         @Override
         public void drawScreen(int mouseX, int mouseY, float partial) {
             drawDefaultBackground();
-            int x = width / 2 - 160, y = height / 2 - 78;
-            drawRect(x, y, x + 320, y + 158, 0xFF000000);
-            drawRect(x + 1, y + 1, x + 319, y + 157, 0xFFC6C6C6);
+            int x = width / 2 - 160, y = height / 2 - 86;
+            drawRect(x, y, x + 320, y + 168, 0xFF000000);
+            drawRect(x + 1, y + 1, x + 319, y + 167, 0xFFC6C6C6);
             fontRenderer.drawString(I18n.format("maniak.panel.title"), x + 8, y + 8, 0x404040);
             PacketState s = ClientProxy.state;
-            fontRenderer.drawString(I18n.format("maniak.hud.generators", s.genDone, s.genTotal), x + 8, y + 24, 0x404040);
-            fontRenderer.drawString(I18n.format("maniak.hud.computers", s.pcDone, s.pcTotal), x + 8, y + 37, 0x404040);
+            fontRenderer.drawString(I18n.format("maniak.hud.generators", s.genDone, s.genTotal), x + 8, y + 22, 0x404040);
+            fontRenderer.drawString(I18n.format("maniak.hud.computers", s.pcDone, s.pcTotal), x + 8, y + 34, 0x404040);
             super.drawScreen(mouseX, mouseY, partial);
         }
 

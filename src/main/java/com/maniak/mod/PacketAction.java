@@ -10,7 +10,8 @@ import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 public class PacketAction implements IMessage {
     public static final int RESET = 0, RESET_WINS = 1, PICKUP = 2, GAME = 3, CRAWL = 4, BUY = 5, EQUIP = 6, REFRESH_LOOT = 7,
             REVIVE = 8, BOT_ADD = 9, BOT_REMOVE = 10, ATTACK = 11, BUY_ITEM = 12, UPGRADE = 13,
-            EXCHANGE = 14, ESCAPE = 15;
+            EXCHANGE = 14, ESCAPE = 15, RESET_KEEP = 16,
+            LOBBY = 17, LOBBY_READY = 18, LOBBY_MANIAC = 19, LOBBY_CANCEL = 20;
 
     private int action, value;
 
@@ -50,6 +51,11 @@ public class PacketAction implements IMessage {
                 if (m.action == BUY_ITEM) Shop.buyItem(player, m.value);
                 if (m.action == UPGRADE) Shop.upgrade(player, m.value);
                 if (m.action == EXCHANGE) Shop.exchange(player, m.value);
+                if (m.action == RESET_KEEP && admin) GameEvents.resetPart(player.mcServer, "all");
+                if (m.action == LOBBY) Lobby.open(player);
+                if (m.action == LOBBY_READY) Lobby.ready(player);
+                if (m.action == LOBBY_MANIAC) Lobby.choose(player, m.value);
+                if (m.action == LOBBY_CANCEL) Lobby.cancel(player);
                 if (m.action == ESCAPE) Capture.escape(player);
                 if (m.action == ATTACK) GameEvents.maniacAttack(player);
                 if (m.action == REFRESH_LOOT && admin) GameEvents.refreshLoot(player);

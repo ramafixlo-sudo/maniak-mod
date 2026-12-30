@@ -9,6 +9,9 @@ public class CommonProxy {
     public void init() {
     }
 
+    public void lobby(PacketLobby message) {
+    }
+
     public void openPanel() {
     }
 

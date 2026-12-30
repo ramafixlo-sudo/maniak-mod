@@ -20,7 +20,7 @@ import net.minecraftforge.fml.common.registry.EntityEntry;
 import net.minecraftforge.fml.common.registry.EntityEntryBuilder;
 import net.minecraftforge.fml.relauncher.Side;
 
-@Mod(modid = ManiakMod.ID, name = "Maniak", version = "8.0")
+@Mod(modid = ManiakMod.ID, name = "Maniak", version = "9.0")
 @Mod.EventBusSubscriber(modid = ManiakMod.ID)
 public class ManiakMod {
     public static final String ID = "maniak";
@@ -49,6 +49,8 @@ public class ManiakMod {
 
     public static final Block hook = named(new BlockHook(), "hook");
 
+    public static final Block playerSpawn = named(new BlockPlayerSpawn(), "player_spawn");
+
     public static final Item sack = named(new ItemBoost(), "sack");
     public static final Item chainsaw = use(ItemUse.Kind.CHAINSAW);
     public static final Item pepper = use(ItemUse.Kind.PEPPER);
@@ -72,7 +74,7 @@ public class ManiakMod {
     public static final Item reaper = use(ItemUse.Kind.REAPER);
 
     static Block[] itemBlocks() {
-        return new Block[]{generator, computer, locker, lootSpawn, maniacSpawn, vent, ventHidden, wardrobe, hook};
+        return new Block[]{generator, computer, locker, lootSpawn, maniacSpawn, vent, ventHidden, wardrobe, hook, playerSpawn};
     }
 
     static Item[] plainItems() {
@@ -98,6 +100,7 @@ public class ManiakMod {
         net.registerMessage(PacketState.Handler.class, PacketState.class, 0, Side.CLIENT);
         net.registerMessage(PacketAction.Handler.class, PacketAction.class, 1, Side.SERVER);
         net.registerMessage(PacketEffect.Handler.class, PacketEffect.class, 2, Side.CLIENT);
+        net.registerMessage(PacketLobby.Handler.class, PacketLobby.class, 3, Side.CLIENT);
         GameRegistry.registerTileEntity(TileGate.class, new ResourceLocation(ID, "gate"));
         proxy.preInit();
     }
@@ -112,6 +115,7 @@ public class ManiakMod {
         event.registerServerCommand(new CommandTask());
         event.registerServerCommand(new CommandBot());
         event.registerServerCommand(new CommandWins());
+        event.registerServerCommand(new CommandReset());
         GameEvents.setup(event.getServer());
     }
 

@@ -11,7 +11,8 @@ import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 
 public class Hud {
-    static long screamUntil, pepperUntil;
+    static long screamUntil, pepperUntil, bannerStart;
+    static int bannerDone, bannerTotal;
     private static ModelCollector scare;
 
     private int stage = -1;
@@ -54,6 +55,7 @@ public class Hud {
         if (Minecraft.getSystemTime() - ClientProxy.workTime < 400) workWindow(font, w, h);
         if (mc.gameSettings.keyBindPlayerList.isKeyDown()) tab(font, s, w);
         long time = Minecraft.getSystemTime();
+        banner(font, w, h, time - bannerStart);
         if (time < screamUntil) jumpscare(w, h, 1500 - (screamUntil - time));
         if (time < pepperUntil) {
             int alpha = (int) Math.min(230, (pepperUntil - time) / 20);
@@ -67,6 +69,25 @@ public class Hud {
             Gui.drawRect(0, 0, w, h, 0xC8100A04);
             center(font, I18n.format("maniak.hud.sack"), w / 2, h / 2 - 30, 0xFFAA55);
         }
+        Intro.draw(font, w, h);
+    }
+
+    /** "Generators repaired: N of M" sliding open across the screen. */
+    private static void banner(FontRenderer font, int w, int h, long age) {
+        if (bannerStart == 0 || age > 4000) return;
+        float open = Math.min(1F, Math.min(age, 4000 - age) / 350F);
+        int half = (int) (w / 2 * open), y = h / 4;
+        Gui.drawRect(w / 2 - half, y, w / 2 + half, y + 42, 0xC0000000);
+        Gui.drawRect(w / 2 - half, y, w / 2 + half, y + 2, 0xFFFFB000);
+        Gui.drawRect(w / 2 - half, y + 40, w / 2 + half, y + 42, 0xFFFFB000);
+        if (open < 1) return;
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(w / 2F, y + 7, 0);
+        GlStateManager.scale(2, 2, 1);
+        center(font, I18n.format("maniak.banner.generators", bannerDone, bannerTotal), 0, 0, 0xFFD040);
+        GlStateManager.popMatrix();
+        center(font, I18n.format(bannerDone >= bannerTotal ? "maniak.banner.computers" : "maniak.banner.left",
+                bannerTotal - bannerDone), w / 2, y + 28, 0xFFFFFF);
     }
 
     /** Wins and coins in the top right corner. */
