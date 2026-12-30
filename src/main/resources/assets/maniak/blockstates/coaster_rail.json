@@ -1,0 +1,40 @@
+{
+ "variants": {
+  "shape=north_south": {
+   "model": "maniak:coaster_flat"
+  },
+  "shape=east_west": {
+   "model": "maniak:coaster_flat",
+   "y": 90
+  },
+  "shape=ascending_east": {
+   "model": "maniak:coaster_ne",
+   "y": 90
+  },
+  "shape=ascending_west": {
+   "model": "maniak:coaster_sw",
+   "y": 90
+  },
+  "shape=ascending_north": {
+   "model": "maniak:coaster_ne"
+  },
+  "shape=ascending_south": {
+   "model": "maniak:coaster_sw"
+  },
+  "shape=south_east": {
+   "model": "maniak:coaster_curved"
+  },
+  "shape=south_west": {
+   "model": "maniak:coaster_curved",
+   "y": 90
+  },
+  "shape=north_west": {
+   "model": "maniak:coaster_curved",
+   "y": 180
+  },
+  "shape=north_east": {
+   "model": "maniak:coaster_curved",
+   "y": 270
+  }
+ }
+}

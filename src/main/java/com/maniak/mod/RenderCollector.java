@@ -22,8 +22,8 @@ public class RenderCollector extends RenderLiving<EntityCollector> {
                 ItemStack stack = e.getHeldItemMainhand();
                 if (stack.isEmpty()) return;
                 GlStateManager.pushMatrix();
-                model.weaponArm().postRender(0.0625F);
-                GlStateManager.translate(0, 1.4F, -0.1F);
+                model.toHand(0.0625F);
+                GlStateManager.translate(0, 0.78F, -0.1F);
                 GlStateManager.rotate(-90, 1, 0, 0);
                 GlStateManager.rotate(180, 0, 1, 0);
                 GlStateManager.scale(1.5F, 1.5F, 1.5F);

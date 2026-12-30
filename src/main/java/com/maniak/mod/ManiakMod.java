@@ -20,7 +20,7 @@ import net.minecraftforge.fml.common.registry.EntityEntry;
 import net.minecraftforge.fml.common.registry.EntityEntryBuilder;
 import net.minecraftforge.fml.relauncher.Side;
 
-@Mod(modid = ManiakMod.ID, name = "Maniak", version = "9.0")
+@Mod(modid = ManiakMod.ID, name = "Maniak", version = "10.0")
 @Mod.EventBusSubscriber(modid = ManiakMod.ID)
 public class ManiakMod {
     public static final String ID = "maniak";
@@ -29,6 +29,9 @@ public class ManiakMod {
     public static CommonProxy proxy;
 
     public static SimpleNetworkWrapper net;
+
+    @Mod.Instance(ID)
+    public static ManiakMod instance;
 
     public static final CreativeTabs TAB = new CreativeTabs(ID) {
         @Override
@@ -50,6 +53,12 @@ public class ManiakMod {
     public static final Block hook = named(new BlockHook(), "hook");
 
     public static final Block playerSpawn = named(new BlockPlayerSpawn(), "player_spawn");
+
+    public static final Block ferris = named(new BlockRide(), "ferris_wheel");
+    public static final Block coasterRail = named(new BlockCoasterRail(), "coaster_rail");
+    public static final Block reader = named(new BlockReader(), "card_reader");
+    public static final Block macro = named(new BlockMacro(), "macro_block");
+    public static final Item keycard = named(new ItemBoost(), "keycard");
 
     public static final Item sack = named(new ItemBoost(), "sack");
     public static final Item chainsaw = use(ItemUse.Kind.CHAINSAW);
@@ -74,12 +83,12 @@ public class ManiakMod {
     public static final Item reaper = use(ItemUse.Kind.REAPER);
 
     static Block[] itemBlocks() {
-        return new Block[]{generator, computer, locker, lootSpawn, maniacSpawn, vent, ventHidden, wardrobe, hook, playerSpawn};
+        return new Block[]{generator, computer, locker, lootSpawn, maniacSpawn, vent, ventHidden, wardrobe, hook, playerSpawn, ferris, coasterRail, reader, macro};
     }
 
     static Item[] plainItems() {
         return new Item[]{gatePlacer, panel, stunner, toolbox, hackchip, canister, bandage, medkit, cross,
-                phase, scream, horns, mask, backpack, headlamp, cleaver, reaper, wrench, sack, chainsaw, pepper};
+                phase, scream, horns, mask, backpack, headlamp, cleaver, reaper, wrench, sack, chainsaw, pepper, keycard};
     }
 
     private static Item use(ItemUse.Kind kind) {
@@ -101,6 +110,10 @@ public class ManiakMod {
         net.registerMessage(PacketAction.Handler.class, PacketAction.class, 1, Side.SERVER);
         net.registerMessage(PacketEffect.Handler.class, PacketEffect.class, 2, Side.CLIENT);
         net.registerMessage(PacketLobby.Handler.class, PacketLobby.class, 3, Side.CLIENT);
+        net.registerMessage(PacketMacro.Handler.class, PacketMacro.class, 4, Side.SERVER);
+        NetworkRegistry.INSTANCE.registerGuiHandler(this, new GuiHandler());
+        GameRegistry.registerTileEntity(TileFerris.class, new ResourceLocation(ID, "ferris"));
+        GameRegistry.registerTileEntity(TileMacro.class, new ResourceLocation(ID, "macro"));
         GameRegistry.registerTileEntity(TileGate.class, new ResourceLocation(ID, "gate"));
         proxy.preInit();
     }
@@ -159,6 +172,18 @@ public class ManiakMod {
                 .id(new ResourceLocation(ID, "hook_seat"), 3)
                 .name(ID + ".hook_seat")
                 .tracker(80, 1, false)
+                .build());
+        e.getRegistry().register(EntityEntryBuilder.create()
+                .entity(EntityRide.class)
+                .id(new ResourceLocation(ID, "ride"), 4)
+                .name(ID + ".ride")
+                .tracker(96, 20, false)
+                .build());
+        e.getRegistry().register(EntityEntryBuilder.create()
+                .entity(EntityCoaster.class)
+                .id(new ResourceLocation(ID, "coaster"), 5)
+                .name(ID + ".coaster")
+                .tracker(96, 1, false)
                 .build());
     }
 }

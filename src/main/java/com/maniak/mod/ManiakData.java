@@ -52,6 +52,7 @@ public class ManiakData extends WorldSavedData {
     public final Set<BlockPos> gates = new LinkedHashSet<BlockPos>();
     public final Set<BlockPos> loot = new LinkedHashSet<BlockPos>();
     public final Set<BlockPos> spawns = new LinkedHashSet<BlockPos>();
+    public final Set<BlockPos> rides = new LinkedHashSet<BlockPos>();
     public final Set<BlockPos> playerSpawns = new LinkedHashSet<BlockPos>();
     public final Map<UUID, Rec> players = new HashMap<UUID, Rec>();
     /** Loot spots set up for one particular item. */
@@ -152,6 +153,7 @@ public class ManiakData extends WorldSavedData {
         readSet(tag, "loot", loot);
         readSet(tag, "spawns", spawns);
         readSet(tag, "playerSpawns", playerSpawns);
+        readSet(tag, "rides", rides);
         NBTTagList p = tag.getTagList("players", 10);
         for (int i = 0; i < p.tagCount(); i++) {
             NBTTagCompound c = p.getCompoundTagAt(i);
@@ -200,6 +202,7 @@ public class ManiakData extends WorldSavedData {
         writeSet(tag, "loot", loot);
         writeSet(tag, "spawns", spawns);
         writeSet(tag, "playerSpawns", playerSpawns);
+        writeSet(tag, "rides", rides);
         NBTTagList p = new NBTTagList();
         for (Map.Entry<UUID, Rec> e : players.entrySet()) {
             NBTTagCompound c = new NBTTagCompound();

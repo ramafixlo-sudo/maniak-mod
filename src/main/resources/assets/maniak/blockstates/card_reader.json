@@ -1,0 +1,10 @@
+{
+ "variants": {
+  "on=false": {
+   "model": "maniak:card_reader"
+  },
+  "on=true": {
+   "model": "maniak:card_reader_on"
+  }
+ }
+}

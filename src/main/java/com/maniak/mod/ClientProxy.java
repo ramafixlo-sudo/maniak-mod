@@ -81,6 +81,17 @@ public class ClientProxy extends CommonProxy {
                 return null;
             }
         });
+        RenderingRegistry.registerEntityRenderingHandler(EntityCoaster.class, RenderRides.Cart::new);
+        RenderingRegistry.registerEntityRenderingHandler(EntityRide.class, manager -> new Render<EntityRide>(manager) {
+            @Override
+            public void doRender(EntityRide e, double x, double y, double z, float yaw, float partial) {
+            }
+
+            @Override
+            protected ResourceLocation getEntityTexture(EntityRide e) {
+                return null;
+            }
+        });
         RenderingRegistry.registerEntityRenderingHandler(EntityBot.class, manager -> new RenderBody(manager, false));
     }
 
@@ -92,6 +103,7 @@ public class ClientProxy extends CommonProxy {
         ClientRegistry.registerKeyBinding(attackKey);
         ClientRegistry.registerKeyBinding(lobbyKey);
         ClientRegistry.bindTileEntitySpecialRenderer(TileGate.class, new RenderGate());
+        ClientRegistry.bindTileEntitySpecialRenderer(TileFerris.class, new RenderRides.Ferris());
         for (RenderPlayer render : Minecraft.getMinecraft().getRenderManager().getSkinMap().values()) {
             render.addLayer(new LayerAccessories(render, render.getMainModel()));
         }
@@ -118,6 +130,17 @@ public class ClientProxy extends CommonProxy {
                 || !(e.getGui() instanceof net.minecraft.client.gui.inventory.GuiInventory)) return;
         PacketState.Entry me = state.entry(mc.player.getName());
         if (me != null && me.team <= 1) e.setGui(new GuiSlimInventory(mc.player));
+    }
+
+    @Override
+    public void openMacro(net.minecraft.util.math.BlockPos pos) {
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.displayGuiScreen(new GuiMacro(pos, mc.world.getTileEntity(pos)));
+    }
+
+    @Override
+    public Object gui(int id, EntityPlayer player, net.minecraft.entity.Entity target) {
+        return target instanceof EntityBot ? new GuiBot(player, (EntityBot) target) : null;
     }
 
     @Override

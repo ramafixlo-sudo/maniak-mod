@@ -373,6 +373,91 @@ public class CosmeticModels {
                 p.box(0, -5F, -16F, -5F, 10, 3, 10);
                 p.box(0, -3.5F, -17F, -3.5F, 7, 1, 7);
                 break;
+            case "respirator":
+                p.box(0, -3F, -3.5F, -5.2F, 6, 3, 1);
+                p.box(1, -1F, -3.2F, -6F, 2, 2, 1);
+                for (int side = -1; side <= 1; side += 2) {
+                    p.box(1, side * 3F - 1F, -3F, -5.8F, 2, 2, 2);
+                    p.box(2, side * 3F - 0.5F, -2.5F, -6.3F, 1, 1, 1);
+                    p.box(2, side * 4.3F - 0.5F, -4F, -4F, 1, 1, 8);
+                }
+                break;
+            case "eyepatch":
+                p.box(0, 1F, -5.5F, -4.7F, 3, 3, 1);
+                p.box(1, 2F, -4.5F, -5F, 1, 1, 1);
+                p.box(0, -4.5F, -6F, -4.5F, 9, 1, 1);
+                p.box(0, -4.5F, -6F, 3.5F, 9, 1, 1);
+                p.box(0, -4.5F, -6F, -3.5F, 1, 1, 7);
+                p.box(0, 3.5F, -6F, -3.5F, 1, 1, 7);
+                break;
+            case "mustache":
+                p.box(0, -2.5F, -3F, -4.7F, 5, 1, 1);
+                for (int side = -1; side <= 1; side += 2) {
+                    p.box(0, side * 3F - 0.5F, -2.7F, -4.6F, 1, 2, 1);
+                    p.box(0, side * 3.8F - 0.5F, -3.5F, -4.5F, 1, 1, 1);
+                }
+                break;
+            case "bandana":
+                p.box(0, -4.5F, -4F, -4.6F, 9, 2, 1);
+                p.box(0, -3.5F, -2F, -4.6F, 7, 1, 1);
+                p.box(0, -2.5F, -1F, -4.6F, 5, 1, 1);
+                p.box(0, -1F, 0F, -4.6F, 2, 2, 1);
+                p.box(1, -4.5F, -4F, -3.6F, 1, 1, 8);
+                p.box(1, 3.5F, -4F, -3.6F, 1, 1, 8);
+                p.box(1, -1F, -4.5F, 4.2F, 2, 3, 1);
+                p.box(2, -2F, -3F, -4.9F, 1, 1, 1);
+                p.box(2, 1F, -3F, -4.9F, 1, 1, 1);
+                break;
+            case "goggles":
+                p.box(1, -4.5F, -7F, -4.5F, 9, 1, 9);
+                for (int side = -1; side <= 1; side += 2) {
+                    p.box(0, side * 2.2F - 2F, -8F, -5.4F, 4, 3, 1);
+                    p.glow(2, side * 2.2F - 1F, -7.5F, -5.8F, 2, 2, 1);
+                }
+                break;
+            case "cape":
+                p.box(1, -5F, -0.5F, -2.5F, 10, 1, 5);
+                p.box(0, -4.5F, 0F, 2.4F, 9, 8, 1);
+                p.low(0, -5F, 8F, 2.8F, 10, 8, 1, 0);
+                p.low(1, -5F, 16F, 2.8F, 10, 1, 1, 0.05F);
+                p.box(2, -4F, -0.8F, -3F, 2, 2, 1);
+                p.box(2, 2F, -0.8F, -3F, 2, 2, 1);
+                break;
+            case "quiver":
+                p.box(0, 0F, 1F, 2.4F, 4, 10, 3);
+                p.box(1, -0.2F, 2F, 2.3F, 4, 1, 3);
+                p.box(1, -0.2F, 8F, 2.3F, 4, 1, 3);
+                for (int i = 0; i < 3; i++) {
+                    p.box(1, 0.4F + i * 1.2F, -3F + i % 2, 3.3F, 1, 4, 1);
+                    p.box(2, 0.4F + i * 1.2F, -5F + i % 2, 3.3F, 1, 2, 1);
+                }
+                for (int i = 0; i < 6; i++) p.box(1, -3.5F + i * 1.3F, 8F - i * 1.6F, -3F, 1, 2, 1);
+                break;
+            case "jetpack":
+                p.box(1, -2F, 1F, 2.4F, 4, 8, 2);
+                for (int side = -1; side <= 1; side += 2) {
+                    p.box(0, side * 3F - 1.5F, 0F, 2.5F, 3, 10, 3);
+                    p.box(1, side * 3F - 1F, -1.5F, 3F, 2, 2, 2);
+                    p.box(1, side * 3F - 1F, 10F, 3F, 2, 2, 2);
+                    p.glow(2, side * 3F - 0.5F, 12F, 3.5F, 1, 3, 1);
+                }
+                break;
+            case "shield":
+                p.box(1, -4.5F, 0F, 2.5F, 9, 8, 1);
+                p.box(1, -3.5F, 8F, 2.5F, 7, 2, 1);
+                p.box(1, -2F, 10F, 2.5F, 4, 2, 1);
+                p.box(0, -3.5F, 1F, 3.2F, 7, 7, 1);
+                p.box(0, -2F, 8F, 3.2F, 4, 2, 1);
+                p.box(2, -0.5F, 2F, 3.8F, 1, 7, 1);
+                p.box(2, -2.5F, 3.5F, 3.8F, 5, 1, 1);
+                break;
+            case "guitar":
+                p.box(0, -1F, 6F, 2.5F, 6, 6, 2);
+                p.box(0, -2F, 9F, 2.5F, 8, 4, 2);
+                p.box(2, 1F, 8F, 4F, 2, 2, 1);
+                for (int i = 0; i < 6; i++) p.box(1, 0.5F - i * 0.9F, 5F - i * 1.5F, 3F, 2, 2, 1);
+                p.box(2, -5.5F, -5F, 2.8F, 3, 2, 1);
+                break;
             default:
                 break;
         }

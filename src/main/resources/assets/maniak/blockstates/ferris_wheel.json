@@ -1,0 +1,16 @@
+{
+ "variants": {
+  "active=false,along_x=false": {
+   "model": "maniak:ferris_wheel"
+  },
+  "active=false,along_x=true": {
+   "model": "maniak:ferris_wheel"
+  },
+  "active=true,along_x=false": {
+   "model": "maniak:ferris_wheel"
+  },
+  "active=true,along_x=true": {
+   "model": "maniak:ferris_wheel"
+  }
+ }
+}

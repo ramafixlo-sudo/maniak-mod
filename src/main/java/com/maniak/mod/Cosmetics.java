@@ -52,6 +52,8 @@ public class Cosmetics {
         for (int i = 0; i < OLD_STYLES; i++) style(STYLES[i]);
         for (String head : NEW_HEADS) accessory(head, HEAD);
         for (int i = OLD_STYLES; i < STYLES.length; i++) style(STYLES[i]);
+        for (String face : new String[]{"respirator", "eyepatch", "mustache", "bandana", "goggles"}) accessory(face, FACE);
+        for (String back : new String[]{"cape", "quiver", "jetpack", "shield", "guitar"}) accessory(back, BACK);
     }
 
     private static void style(String style) {

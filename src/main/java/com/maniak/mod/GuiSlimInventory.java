@@ -1,5 +1,6 @@
 package com.maniak.mod;
 
+import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.gui.inventory.GuiInventory;
 import net.minecraft.client.renderer.GlStateManager;
@@ -7,6 +8,7 @@ import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.Slot;
 
+import java.io.IOException;
 import java.util.List;
 
 /**
@@ -22,7 +24,7 @@ public class GuiSlimInventory extends GuiContainer {
         oldX = new int[slots.size()];
         oldY = new int[slots.size()];
         xSize = 270;
-        ySize = 130;
+        ySize = 156;
         for (int i = 0; i < slots.size(); i++) {
             Slot slot = slots.get(i);
             oldX[i] = slot.xPos;
@@ -40,6 +42,23 @@ public class GuiSlimInventory extends GuiContainer {
                 slot.xPos = slot.yPos = -2000; // crafting and armour
             }
         }
+    }
+
+    @Override
+    public void initGui() {
+        super.initGui();
+        String[] labels = {"shop", "wardrobe", "lobby"};
+        for (int i = 0; i < labels.length; i++) {
+            buttonList.add(new GuiButton(i, guiLeft + 90 + i * 61, guiTop + 134, 58, 20,
+                    I18n.format("maniak.inventory." + labels[i])));
+        }
+    }
+
+    @Override
+    protected void actionPerformed(GuiButton b) throws IOException {
+        if (b.id == 0) mc.displayGuiScreen(new ShopScreens.Store());
+        if (b.id == 1) mc.displayGuiScreen(new ShopScreens.Wardrobe());
+        if (b.id == 2) ManiakMod.net.sendToServer(new PacketAction(PacketAction.LOBBY, 0));
     }
 
     @Override
@@ -63,7 +82,12 @@ public class GuiSlimInventory extends GuiContainer {
     protected void drawGuiContainerBackgroundLayer(float partial, int mouseX, int mouseY) {
         int x = guiLeft, y = guiTop;
         drawRect(x, y, x + 86, y + ySize, 0xB0000000);
-        drawRect(x + 90, y, x + xSize, y + ySize, 0xB0000000);
+        drawRect(x + 90, y, x + xSize, y + 130, 0xB0000000);
+        drawRect(x, y, x + 86, y + 2, 0xFFB01818);
+        drawRect(x + 90, y, x + xSize, y + 2, 0xFFB01818);
+        Hud.center(fontRenderer, mc.player.getName(), x + 43, y + 122, 0xFFFFFF);
+        String money = I18n.format("maniak.hud.coins", ClientProxy.state.balance);
+        fontRenderer.drawStringWithShadow(money, x + xSize - 8 - fontRenderer.getStringWidth(money), y + 9, 0x55FFFF);
         fontRenderer.drawStringWithShadow(I18n.format("maniak.inventory.title"), x + 98, y + 9, 0xCCCCCC);
         for (int i = 9; i <= 45; i++) {
             Slot slot = inventorySlots.inventorySlots.get(i);
@@ -77,6 +101,6 @@ public class GuiSlimInventory extends GuiContainer {
             }
         }
         GlStateManager.color(1, 1, 1, 1);
-        GuiInventory.drawEntityOnScreen(x + 43, y + 118, 45, x + 43 - mouseX, y + 50 - mouseY, mc.player);
+        GuiInventory.drawEntityOnScreen(x + 43, y + 112, 42, x + 43 - mouseX, y + 50 - mouseY, mc.player);
     }
 }

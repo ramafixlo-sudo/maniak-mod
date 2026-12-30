@@ -282,9 +282,28 @@ public class GameEvents {
         }
     }
 
+    /** A repaired generator touching the block or at most two blocks away. */
+    static boolean powered(World world, BlockPos pos) {
+        ManiakData data = ManiakData.get(world);
+        for (Map.Entry<BlockPos, ManiakData.Machine> e : data.machines.entrySet()) {
+            BlockPos g = e.getKey();
+            if (!e.getValue().computer && e.getValue().done() && Math.abs(g.getX() - pos.getX()) <= 3
+                    && Math.abs(g.getZ() - pos.getZ()) <= 3 && Math.abs(g.getY() - pos.getY()) <= 2) return true;
+        }
+        return false;
+    }
+
     /** Opens gates and switches computer screens to match the progress. */
     private static void updateBlocks(World world, ManiakData data) {
         boolean open = data.allDone();
+        for (BlockPos pos : new ArrayList<BlockPos>(data.rides)) {
+            if (!world.isBlockLoaded(pos)) continue;
+            IBlockState state = world.getBlockState(pos);
+            boolean on = powered(world, pos);
+            if (state.getBlock() == ManiakMod.ferris && state.getValue(BlockRide.ACTIVE) != on) {
+                world.setBlockState(pos, state.withProperty(BlockRide.ACTIVE, on), 3);
+            }
+        }
         for (BlockPos pos : new ArrayList<BlockPos>(data.gates)) {
             if (!world.isBlockLoaded(pos)) continue;
             IBlockState state = world.getBlockState(pos);
@@ -355,17 +374,111 @@ public class GameEvents {
             if (e == user || !isManiac(e) || !user.canEntityBeSeen(e)) continue;
             Vec3d to = e.getPositionVector().addVector(0, e.height * 0.7, 0).subtract(user.getPositionEyes(1F));
             if (to.lengthVector() > 5 || to.normalize().dotProduct(look) < 0.6) continue;
-            e.addPotionEffect(new PotionEffect(MobEffects.BLINDNESS, 120, 0, false, false));
-            e.addPotionEffect(new PotionEffect(MobEffects.SLOWNESS, 120, 2, false, false));
-            temp(e).sawUntil = 0;
-            temp(e).nextAttack = now(e) + 100;
-            Capture.drop(e);
-            if (e instanceof EntityPlayerMP) {
-                ManiakMod.net.sendTo(new PacketEffect(PacketEffect.PEPPER, 0, 0, 0, 0), (EntityPlayerMP) e);
-            }
+            blind(e);
             return true;
         }
         message(user, "maniak.msg.notarget");
+        return false;
+    }
+
+    private static void blind(EntityLivingBase e) {
+        e.addPotionEffect(new PotionEffect(MobEffects.BLINDNESS, 120, 0, false, false));
+        e.addPotionEffect(new PotionEffect(MobEffects.SLOWNESS, 120, 2, false, false));
+        temp(e).sawUntil = 0;
+        temp(e).nextAttack = now(e) + 100;
+        Capture.drop(e);
+        if (e instanceof EntityPlayerMP) {
+            ManiakMod.net.sendTo(new PacketEffect(PacketEffect.PEPPER, 0, 0, 0, 0), (EntityPlayerMP) e);
+        }
+    }
+
+    private static EntityLivingBase nearest(EntityBot bot, double range, boolean maniac) {
+        EntityLivingBase best = null;
+        for (EntityLivingBase e : bot.world.getEntitiesWithinAABB(EntityLivingBase.class,
+                bot.getEntityBoundingBox().grow(range))) {
+            boolean counts = maniac ? isManiac(e) : (e instanceof EntityPlayer && !((EntityPlayer) e).isCreative()
+                    || e instanceof EntityBot);
+            if (e != bot && counts && (best == null || bot.getDistanceSq(e) < bot.getDistanceSq(best))) best = e;
+        }
+        if (best != null) bot.faceEntity(best, 360, 90);
+        return best;
+    }
+
+    /** A bot tries an item it was given. Returns true if one piece was used up. */
+    static boolean botUse(EntityBot bot, ItemStack stack) {
+        Item item = stack.getItem();
+        ManiakData data = ManiakData.global();
+        ManiakData.Rec rec = data.rec(bot.getUniqueID());
+        if (item instanceof ItemUse) {
+            ItemUse.Kind kind = ((ItemUse) item).kind;
+            EntityLivingBase target;
+            switch (kind) {
+                case BANDAGE:
+                case MEDKIT:
+                    if (rec.lives >= ManiakConfig.lives) return false;
+                    rec.lives = Math.min(ManiakConfig.lives, rec.lives + (kind == ItemUse.Kind.MEDKIT ? 2 : 1));
+                    data.markDirty();
+                    return true;
+                case PEPPER:
+                    target = nearest(bot, 5, true);
+                    if (target == null) return false;
+                    blind(target);
+                    return true;
+                case CROSS:
+                    target = nearest(bot, 5, true);
+                    return target != null && exorcise(bot, target);
+                case REAPER:
+                case CHAINSAW:
+                    target = nearest(bot, 3, false);
+                    if (target != null) wound(target);
+                    return false;
+                case HORNS:
+                case MASK:
+                case BACKPACK:
+                case HEADLAMP:
+                    int id = kind.ordinal() - ItemUse.Kind.HORNS.ordinal();
+                    rec.worn[Cosmetics.ALL.get(id).slot] = id + 1;
+                    data.markDirty();
+                    return true;
+                default:
+                    return false;
+            }
+        }
+        if (item == ManiakMod.cleaver) {
+            EntityLivingBase target = nearest(bot, 3, false);
+            if (target != null) wound(target);
+            return false;
+        }
+        if (item == ManiakMod.stunner && stack.getMetadata() == 0) {
+            EntityLivingBase target = nearest(bot, 4, true);
+            if (target == null) return false;
+            int time = ManiakConfig.stunSeconds * 20;
+            target.addPotionEffect(new PotionEffect(MobEffects.BLINDNESS, time, 0, false, false));
+            freeze(target, time);
+            Capture.drop(target);
+            electrocute(target, time);
+            stack.setItemDamage(1);
+            return false;
+        }
+        if (item == ManiakMod.canister || item == ManiakMod.toolbox || item == ManiakMod.hackchip) {
+            ManiakData world = ManiakData.get(bot.world);
+            for (Map.Entry<BlockPos, ManiakData.Machine> e : world.machines.entrySet()) {
+                ManiakData.Machine m = e.getValue();
+                if (m.done() || bot.getDistanceSqToCenter(e.getKey()) > 16
+                        || m.computer != (item == ManiakMod.hackchip)) continue;
+                if (item == ManiakMod.canister) {
+                    if (m.fuel >= ManiakConfig.generatorFuel) continue;
+                    m.fuel = Math.min(ManiakConfig.generatorFuel, m.fuel + ItemCanister.fuel(stack));
+                } else {
+                    // a quarter of the job at once
+                    m.progress = Math.min(m.need(), m.progress + m.need() / 4.0);
+                    m.solved = Math.min(3, m.solved + 1);
+                }
+                world.markDirty();
+                if (m.done()) finish((WorldServer) bot.world, world, e.getKey());
+                return true;
+            }
+        }
         return false;
     }
 
@@ -444,7 +557,7 @@ public class GameEvents {
     }
 
     /** Cross hit: chains drag the maniac down, then he rises at his spawn. */
-    public static boolean exorcise(EntityPlayer user, EntityLivingBase m) {
+    public static boolean exorcise(EntityLivingBase user, EntityLivingBase m) {
         if (isManiac(user) || isDowned(user) || !isManiac(m)) return false;
         Temp t = temp(m);
         long now = m.world.getTotalWorldTime();

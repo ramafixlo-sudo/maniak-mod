@@ -1,0 +1,6 @@
+{
+ "parent": "block/rail_curved",
+ "textures": {
+  "rail": "maniak:blocks/coaster_rail_turned"
+ }
+}

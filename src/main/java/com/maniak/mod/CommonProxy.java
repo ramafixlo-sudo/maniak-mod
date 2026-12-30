@@ -12,6 +12,13 @@ public class CommonProxy {
     public void lobby(PacketLobby message) {
     }
 
+    public void openMacro(net.minecraft.util.math.BlockPos pos) {
+    }
+
+    public Object gui(int id, net.minecraft.entity.player.EntityPlayer player, net.minecraft.entity.Entity target) {
+        return null;
+    }
+
     public void openPanel() {
     }
 
