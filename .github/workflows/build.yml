@@ -11,6 +11,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '8'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.gradle
+          key: gradle-forge-2860
       - name: Download Forge MDK
         run: |
           curl -fL -o mdk.zip https://maven.minecraftforge.net/net/minecraftforge/forge/1.12.2-14.23.5.2860/forge-1.12.2-14.23.5.2860-mdk.zip
@@ -21,7 +25,12 @@ jobs:
         working-directory: mdk
         run: |
           chmod +x gradlew
-          ./gradlew build --no-daemon
+          # the Forge repository sometimes times out, so try several times
+          for i in 1 2 3 4 5; do
+            ./gradlew build --no-daemon -Dorg.gradle.internal.http.socketTimeout=120000 -Dorg.gradle.internal.http.connectionTimeout=120000 && break
+            [ $i = 5 ] && exit 1
+            sleep 60
+          done
           mv build/libs/modid-1.0.jar build/libs/maniak-7.1.jar
       - uses: actions/upload-artifact@v4
         with:
