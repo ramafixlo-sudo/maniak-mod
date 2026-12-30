@@ -35,7 +35,6 @@ import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.common.network.FMLNetworkEvent;
 import org.lwjgl.input.Keyboard;
 
-import java.lang.reflect.Method;
 
 public class ClientProxy extends CommonProxy {
     static PacketState state = new PacketState();
@@ -53,7 +52,6 @@ public class ClientProxy extends CommonProxy {
     /** Own player model, used when another mod would hide our poses or cosmetics. */
     private RenderBody normal, slim;
     private boolean pushed;
-    private static Method emoteCapability, emote;
 
     @Override
     public void preInit() {
@@ -241,20 +239,6 @@ public class ClientProxy extends CommonProxy {
         e.setPitch(e.getPitch() + (float) Math.abs(Math.cos(wave)) * strength * 0.4F * moving);
     }
 
-    private static boolean emoting(EntityPlayer player) {
-        try {
-            if (emoteCapability == null) {
-                emoteCapability = Class.forName("mchorse.emoticons.capabilities.cosmetic.Cosmetic")
-                        .getMethod("get", Entity.class);
-                emote = Class.forName("mchorse.emoticons.capabilities.cosmetic.ICosmetic").getMethod("getEmote");
-            }
-            Object capability = emoteCapability.invoke(null, player);
-            return capability != null && emote.invoke(capability) != null;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
     /**
      * Emoticons replaces the player model from this same event, so poses and cosmetics must be handled
      * before it: we draw the player ourselves and cancel.
@@ -270,12 +254,8 @@ public class ClientProxy extends CommonProxy {
         boolean morphed = entry != null && entry.morphed;
         boolean prone = entry != null && (entry.downed || entry.crawl);
         float depth = WorldFx.depth(p.getEntityId());
-        boolean dressed = false;
-        if (entry != null && entry.team != 0 && ManiakConfig.ownModelForCosmetics && Loader.isModLoaded("emoticons")) {
-            for (int worn : entry.worn) dressed |= worn > 0;
-            dressed = dressed && !emoting(p);
-        }
-        if (!prone && depth <= 0 && !dressed) return;
+        // standing and dressed players stay with Emoticons and its animations
+        if (!prone && depth <= 0) return;
 
         GlStateManager.pushMatrix();
         GlStateManager.translate(0, -depth, 0);
@@ -296,6 +276,13 @@ public class ClientProxy extends CommonProxy {
 
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public void renderCanceled(RenderPlayerEvent.Pre e) {
+        AbstractClientPlayer p = (AbstractClientPlayer) e.getEntityPlayer();
+        PacketState.Entry entry = state.entry(p.getName());
+        // Emoticons has just drawn this player in its own way: dress its skeleton
+        if (e.isCanceled() && entry != null && !entry.downed && !entry.crawl && Loader.isModLoaded("emoticons")
+                && !(p.getRidingEntity() instanceof EntitySeat)) {
+            EmoticonsCosmetics.render(p, entry, e.getX(), e.getY(), e.getZ(), e.getPartialRenderTick());
+        }
         if (pushed && e.isCanceled()) {
             GlStateManager.popMatrix();
             pushed = false;

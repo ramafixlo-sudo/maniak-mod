@@ -54,12 +54,6 @@ public class Cosmetics {
         for (int i = OLD_STYLES; i < STYLES.length; i++) style(STYLES[i]);
     }
 
-    /** New styles have their own texture area for torso, arms and legs. */
-    public static boolean detailed(Item item) {
-        for (int i = 0; i < OLD_STYLES; i++) if (item.key.startsWith(STYLES[i])) return false;
-        return item.clothing;
-    }
-
     private static void style(String style) {
         for (int slot = TORSO; slot <= RLEG; slot++) {
             ALL.add(new Item(style + "_" + SLOT_NAMES[slot], "clothes_" + style, slot, true));

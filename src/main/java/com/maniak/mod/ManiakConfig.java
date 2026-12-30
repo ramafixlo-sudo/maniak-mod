@@ -23,8 +23,6 @@ public class ManiakConfig {
     public static double maniacSpeedPerWin = 0.04;
     @Config.Comment("How many times a survivor can be knocked down; the next time is death")
     public static int knockdowns = 2;
-    @Config.Comment("Draw survivors who wear cosmetics with the normal model when Emoticons is installed")
-    public static boolean ownModelForCosmetics = true;
     @Config.Comment("Coins received for one exchanged win")
     public static int coinsPerWin = 10;
     public static int accessoryCaseCoins = 20;
