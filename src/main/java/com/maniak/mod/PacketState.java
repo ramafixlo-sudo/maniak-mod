@@ -16,11 +16,13 @@ public class PacketState implements IMessage {
         public int team, lives, downs;
         public int[] worn = new int[Cosmetics.SLOTS];
         public boolean dead, downed, crawl, morphed;
+        public int capture; // Capture.FREE, SACK, HOOK or CARRIER
     }
 
     public int genDone, genTotal, pcDone, pcTotal, lives, stamina, downSeconds;
     public float work = -1;
     public long[] owned = new long[2];
+    public int hookSeconds;
     public int balance, downs, myWins;
     public int[] upgrades = new int[3];
     public boolean computer, playing, exhausted, frozen, tasks;
@@ -45,6 +47,7 @@ public class PacketState implements IMessage {
         buf.writeFloat(work);
         buf.writeLong(owned[0]);
         buf.writeLong(owned[1]);
+        buf.writeInt(hookSeconds);
         buf.writeInt(balance);
         buf.writeInt(myWins);
         buf.writeInt(downs);
@@ -63,6 +66,7 @@ public class PacketState implements IMessage {
             for (int id : e.worn) buf.writeInt(id);
             buf.writeBoolean(e.dead);
             buf.writeBoolean(e.downed);
+            buf.writeByte(e.capture);
             buf.writeBoolean(e.crawl);
             buf.writeBoolean(e.morphed);
         }
@@ -82,6 +86,7 @@ public class PacketState implements IMessage {
         work = buf.readFloat();
         owned[0] = buf.readLong();
         owned[1] = buf.readLong();
+        hookSeconds = buf.readInt();
         balance = buf.readInt();
         myWins = buf.readInt();
         downs = buf.readInt();
@@ -100,6 +105,7 @@ public class PacketState implements IMessage {
             for (int slot = 0; slot < e.worn.length; slot++) e.worn[slot] = buf.readInt();
             e.dead = buf.readBoolean();
             e.downed = buf.readBoolean();
+            e.capture = buf.readByte();
             e.crawl = buf.readBoolean();
             e.morphed = buf.readBoolean();
             players.add(e);

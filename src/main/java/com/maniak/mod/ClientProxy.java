@@ -69,6 +69,17 @@ public class ClientProxy extends CommonProxy {
             }
         });
         RenderingRegistry.registerEntityRenderingHandler(EntityItem.class, RenderDropped::new);
+        RenderingRegistry.registerEntityRenderingHandler(EntityCollector.class, RenderCollector::new);
+        RenderingRegistry.registerEntityRenderingHandler(EntityHookSeat.class, manager -> new Render<EntityHookSeat>(manager) {
+            @Override
+            public void doRender(EntityHookSeat e, double x, double y, double z, float yaw, float partial) {
+            }
+
+            @Override
+            protected ResourceLocation getEntityTexture(EntityHookSeat e) {
+                return null;
+            }
+        });
         RenderingRegistry.registerEntityRenderingHandler(EntityBot.class, manager -> new RenderBody(manager, false));
     }
 
@@ -120,6 +131,8 @@ public class ClientProxy extends CommonProxy {
                 mc.displayGuiScreen(new GuiMinigame(m.value));
             } else if (m.type == PacketEffect.SCREAM) {
                 Hud.screamUntil = Minecraft.getSystemTime() + 1500;
+            } else if (m.type == PacketEffect.PEPPER) {
+                Hud.pepperUntil = Minecraft.getSystemTime() + 6000;
             } else if (m.type == PacketEffect.CASE) {
                 mc.displayGuiScreen(new ShopScreens.Opening(m.value, m.x > 0, m.y > 0));
             } else if (m.type == PacketEffect.HURT) {
@@ -195,7 +208,9 @@ public class ClientProxy extends CommonProxy {
         if (crawlKey.isPressed()) ManiakMod.net.sendToServer(new PacketAction(PacketAction.CRAWL, 0));
         if (attackKey.isPressed() && mc.player != null) {
             PacketState.Entry me = state.entry(mc.player.getName());
-            if (me != null && me.team == 0) {
+            if (me != null && (me.capture == Capture.SACK || me.capture == Capture.HOOK)) {
+                ManiakMod.net.sendToServer(new PacketAction(PacketAction.ESCAPE, 0));
+            } else if (me != null && me.team == 0) {
                 mc.player.swingArm(EnumHand.MAIN_HAND);
                 ManiakMod.net.sendToServer(new PacketAction(PacketAction.ATTACK, 0));
             }
@@ -252,6 +267,12 @@ public class ClientProxy extends CommonProxy {
         }
         PacketState.Entry entry = state.entry(p.getName());
         boolean morphed = entry != null && entry.morphed;
+        ModelCollector.carrying = entry != null && entry.capture == Capture.CARRIER;
+        // whoever is in the sack is not seen
+        if (entry != null && entry.capture == Capture.SACK) {
+            e.setCanceled(true);
+            return;
+        }
         boolean prone = entry != null && (entry.downed || entry.crawl);
         float depth = WorldFx.depth(p.getEntityId());
         // standing and dressed players stay with Emoticons and its animations

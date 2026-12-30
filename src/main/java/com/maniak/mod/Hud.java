@@ -11,7 +11,8 @@ import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 
 public class Hud {
-    static long screamUntil;
+    static long screamUntil, pepperUntil;
+    private static ModelCollector scare;
 
     private int stage = -1;
     private String oldTask = "";
@@ -52,11 +53,19 @@ public class Hud {
         }
         if (Minecraft.getSystemTime() - ClientProxy.workTime < 400) workWindow(font, w, h);
         if (mc.gameSettings.keyBindPlayerList.isKeyDown()) tab(font, s, w);
-        if (Minecraft.getSystemTime() < screamUntil) {
-            mc.getTextureManager().bindTexture(new ResourceLocation(ManiakMod.ID, "textures/gui/scream.png"));
-            GlStateManager.color(1, 1, 1, 1);
-            int size = Math.max(w, h);
-            Gui.drawModalRectWithCustomSizedTexture((w - size) / 2, (h - size) / 2, 0, 0, size, size, size, size);
+        long time = Minecraft.getSystemTime();
+        if (time < screamUntil) jumpscare(w, h, 1500 - (screamUntil - time));
+        if (time < pepperUntil) {
+            int alpha = (int) Math.min(230, (pepperUntil - time) / 20);
+            Gui.drawRect(0, 0, w, h, alpha << 24 | 0xC8501E);
+        }
+        if (s.hookSeconds > 0) {
+            center(font, I18n.format("maniak.hud.hooked", s.hookSeconds), w / 2, h / 2 - 30, 0xFF5555);
+        }
+        PacketState.Entry me = s.entry(mc.player.getName());
+        if (me != null && me.capture == Capture.SACK) {
+            Gui.drawRect(0, 0, w, h, 0xC8100A04);
+            center(font, I18n.format("maniak.hud.sack"), w / 2, h / 2 - 30, 0xFFAA55);
         }
     }
 
@@ -190,5 +199,28 @@ public class Hud {
 
     static void center(FontRenderer font, String text, int x, int y, int color) {
         font.drawStringWithShadow(text, x - font.getStringWidth(text) / 2, y, color);
+    }
+
+    /** The maniac's head shoots up from under the screen and lunges at the player. */
+    private void jumpscare(int w, int h, long age) {
+        if (scare == null) scare = new ModelCollector();
+        float rise = Math.min(1F, age / 180F);
+        float lunge = 1 + Math.max(0, age - 500) / 1500F;
+        float shake = (float) Math.sin(age / 18.0) * 5;
+        Gui.drawRect(0, 0, w, h, 0x90200000);
+        Minecraft.getMinecraft().getTextureManager().bindTexture(RenderCollector.TEXTURE);
+        GlStateManager.color(1, 1, 1, 1);
+        GlStateManager.pushMatrix();
+        float size = h / 13F * lunge;
+        GlStateManager.translate(w / 2F + shake, h * 1.7F - rise * h * 0.85F, 500);
+        GlStateManager.scale(size, size, size);
+        GlStateManager.rotate(180, 0, 1, 0); // the face looks out of the screen
+        GlStateManager.enableRescaleNormal();
+        GlStateManager.disableLighting();
+        GlStateManager.enableDepth();
+        GlStateManager.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT);
+        scare.renderHead(1F);
+        GlStateManager.disableRescaleNormal();
+        GlStateManager.popMatrix();
     }
 }

@@ -35,6 +35,7 @@ public class ItemStun extends Item {
         int ticks = ManiakConfig.stunSeconds * 20;
         victim.addPotionEffect(new PotionEffect(MobEffects.BLINDNESS, ticks, 0, false, false));
         GameEvents.freeze(victim, ticks);
+        Capture.drop(victim);
         GameEvents.electrocute(victim, ticks);
         if (victim instanceof EntityPlayer) {
             ((EntityPlayer) victim).sendStatusMessage(new TextComponentTranslation("maniak.msg.stunned"), true);

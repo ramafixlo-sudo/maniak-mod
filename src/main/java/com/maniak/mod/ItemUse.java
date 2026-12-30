@@ -13,7 +13,7 @@ import net.minecraft.world.World;
 
 /** Right click items: heals, cross, maniac abilities, accessories. */
 public class ItemUse extends Item {
-    public enum Kind { BANDAGE, MEDKIT, CROSS, PHASE, SCREAM, HORNS, MASK, BACKPACK, HEADLAMP, REAPER }
+    public enum Kind { BANDAGE, MEDKIT, CROSS, PHASE, SCREAM, HORNS, MASK, BACKPACK, HEADLAMP, REAPER, CHAINSAW, PEPPER }
 
     public final Kind kind;
 
@@ -29,7 +29,7 @@ public class ItemUse extends Item {
             if (!player.world.isRemote) GameEvents.use((EntityPlayerMP) player, this);
             return true;
         }
-        if (kind != Kind.CROSS) return false;
+        if (kind != Kind.CROSS) return false; // the chainsaw hits like any weapon
         if (!player.world.isRemote && target instanceof EntityLivingBase
                 && GameEvents.exorcise(player, (EntityLivingBase) target) && !player.isCreative()) {
             stack.shrink(1);

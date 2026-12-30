@@ -31,7 +31,7 @@ jobs:
             [ $i = 5 ] && exit 1
             sleep 60
           done
-          mv build/libs/modid-1.0.jar build/libs/maniak-7.1.jar
+          mv build/libs/modid-1.0.jar build/libs/maniak-8.0.jar
       - uses: actions/upload-artifact@v4
         with:
           name: maniak-jar
@@ -55,9 +55,10 @@ jobs:
           exec 3> in
           for i in $(seq 1 60); do sleep 5; grep -q 'Done (' server.log && break; kill -0 $pid || break; done
           y=5
-          for b in generator computer locker gate loot_spawn maniac_spawn vent vent_hidden; do
+          for b in generator computer locker gate loot_spawn maniac_spawn vent vent_hidden hook; do
             echo "setblock ~ ~$y ~ maniak:$b" >&3; y=$((y+3))
           done
+          echo "summon maniak:collector ~ ~30 ~" >&3
           echo "maniaktask start" >&3
           echo "scoreboard teams list" >&3
           echo "scoreboard objectives list" >&3

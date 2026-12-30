@@ -33,4 +33,8 @@ public class ManiakConfig {
     public static int clothingCoins = 20;
     public static int upgradeCoins = 10;
     public static boolean spectatorOnDeath = true;
+    @Config.Comment("How long a survivor survives on a hook")
+    public static int hookSeconds = 60;
+    public static int hookEscapePercent = 15;
+    public static int chainsawCooldownSeconds = 20;
 }

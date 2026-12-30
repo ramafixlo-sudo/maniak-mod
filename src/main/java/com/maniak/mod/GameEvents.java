@@ -70,7 +70,7 @@ public class GameEvents {
         double stamina = 100, revive;
         boolean exhausted, crawl;
         BlockPos game; // machine with an open minigame
-        long gameStarted;
+        long gameStarted, sawUntil;
     }
 
     private static final Map<UUID, Temp> temps = new HashMap<UUID, Temp>();
@@ -166,6 +166,7 @@ public class GameEvents {
     public static void setup(MinecraftServer server) {
         temps.clear();
         crawling.clear();
+        Capture.clear();
         Scoreboard board = server.getWorld(0).getScoreboard();
         team(board, MANIAC, TextFormatting.DARK_RED);
         team(board, SURVIVOR, TextFormatting.GREEN);
@@ -312,6 +313,13 @@ public class GameEvents {
             case REAPER:
                 reaperStrike(p, item);
                 return false;
+            case CHAINSAW:
+                if (now(p) >= temp(p).frozenUntil && ability(p, item, ManiakConfig.chainsawCooldownSeconds)) {
+                    temp(p).sawUntil = now(p) + 60;
+                }
+                return false;
+            case PEPPER:
+                return pepper(p);
             default:
                 // creative accessory items: unlock and put on / take off
                 if (isManiac(p)) {
@@ -323,6 +331,63 @@ public class GameEvents {
                 Shop.equip(p, id);
                 return false;
         }
+    }
+
+    private static long now(EntityLivingBase e) {
+        return e.world.getTotalWorldTime();
+    }
+
+    /** Blinds the maniac and makes him drop whoever he carries. */
+    private static boolean pepper(EntityPlayerMP user) {
+        if (isManiac(user)) return false;
+        Vec3d look = user.getLookVec();
+        user.world.playSound(null, user.getPosition(), SoundEvents.BLOCK_FIRE_EXTINGUISH, SoundCategory.PLAYERS, 1F, 1.8F);
+        for (EntityLivingBase e : user.world.getEntitiesWithinAABB(EntityLivingBase.class, user.getEntityBoundingBox().grow(5))) {
+            if (e == user || !isManiac(e) || !user.canEntityBeSeen(e)) continue;
+            Vec3d to = e.getPositionVector().addVector(0, e.height * 0.7, 0).subtract(user.getPositionEyes(1F));
+            if (to.lengthVector() > 5 || to.normalize().dotProduct(look) < 0.6) continue;
+            e.addPotionEffect(new PotionEffect(MobEffects.BLINDNESS, 120, 0, false, false));
+            e.addPotionEffect(new PotionEffect(MobEffects.SLOWNESS, 120, 2, false, false));
+            temp(e).sawUntil = 0;
+            temp(e).nextAttack = now(e) + 100;
+            Capture.drop(e);
+            if (e instanceof EntityPlayerMP) {
+                ManiakMod.net.sendTo(new PacketEffect(PacketEffect.PEPPER, 0, 0, 0, 0), (EntityPlayerMP) e);
+            }
+            return true;
+        }
+        message(user, "maniak.msg.notarget");
+        return false;
+    }
+
+    /** Back on their feet with one heart. */
+    static void standUp(EntityLivingBase e) {
+        ManiakData data = ManiakData.global();
+        ManiakData.Rec rec = data.rec(e.getUniqueID());
+        rec.downTicks = 0;
+        rec.lives = 1;
+        temp(e).woundSafeUntil = now(e) + 60;
+        data.markDirty();
+    }
+
+    static void kill(EntityLivingBase e) {
+        ManiakData data = ManiakData.global();
+        die(e, data, data.rec(e.getUniqueID()));
+    }
+
+    private static void tickSaw(EntityPlayerMP p) {
+        Temp t = temp(p);
+        if (ticks % 3 == 0) {
+            p.world.playSound(null, p.getPosition(), SoundEvents.ENTITY_MINECART_RIDING, SoundCategory.HOSTILE, 1.2F, 1.8F);
+        }
+        if (ticks % 2 == 0) p.swingArm(EnumHand.MAIN_HAND);
+        EntityLivingBase target = inFront(p, 2.5);
+        if (target == null) return;
+        // the chainsaw takes every heart at once
+        ManiakData.global().rec(target.getUniqueID()).lives = 1;
+        temp(target).woundSafeUntil = 0;
+        wound(target);
+        t.sawUntil = 0;
     }
 
     private static boolean ability(EntityPlayerMP p, Item item, int seconds) {
@@ -376,6 +441,8 @@ public class GameEvents {
         long now = m.world.getTotalWorldTime();
         if (now < t.sinkUntil) return false;
         t.sinkUntil = now + 80;
+        t.sawUntil = 0;
+        Capture.drop(m);
         freeze(m, 80);
         m.dismountRidingEntity();
         m.addPotionEffect(new PotionEffect(MobEffects.BLINDNESS, 80, 0, false, false));
@@ -437,6 +504,10 @@ public class GameEvents {
     public static void maniacAttack(EntityPlayerMP p) {
         // the R key swings whatever weapon is held
         Item held = p.getHeldItemMainhand().getItem();
+        if (isManiac(p) && held == ManiakMod.sack) {
+            Capture.grabNearest(p);
+            return;
+        }
         if (isManiac(p) && !isWeapon(held)) {
             message(p, "maniak.msg.noweapon");
             return;
@@ -550,6 +621,7 @@ public class GameEvents {
             if (ticks % 4 == 0) send(p, -1, false);
         }
         for (EntityBot bot : bots(server)) tickBot(bot, global);
+        Capture.tick(server);
     }
 
     private static void tickBot(EntityBot bot, ManiakData global) {
@@ -562,7 +634,7 @@ public class GameEvents {
         }
         if (rec.downTicks > 0) {
             if (now - t.lastRevive > 10) t.revive = 0;
-            if (--rec.downTicks == 0) die(bot, global, rec);
+            if (Capture.state(bot) == Capture.FREE && --rec.downTicks == 0) die(bot, global, rec);
             global.markDirty();
         }
     }
@@ -584,6 +656,10 @@ public class GameEvents {
         boolean playing = isPlaying(p);
         double speed = 0;
         if (isManiac(p)) speed = ManiakConfig.maniacSpeedPerWin * level(p);
+        if (isManiac(p) && now < t.sawUntil) {
+            speed += 0.45;
+            tickSaw(p);
+        }
         if (playing) {
             speed = 0.02 * rec.upgrades[2];
             if (rec.lives == 2) speed -= 0.15;
@@ -597,7 +673,7 @@ public class GameEvents {
 
             if (rec.downTicks > 0) {
                 if (now - t.lastRevive > 10) t.revive = 0;
-                if (--rec.downTicks == 0) die(p, global, rec);
+                if (Capture.state(p) == Capture.FREE && --rec.downTicks == 0) die(p, global, rec);
                 global.markDirty();
             }
             if (ticks % 5 == 0) checkWin(p);
@@ -663,6 +739,11 @@ public class GameEvents {
         EntityPlayer helper = e.getEntityPlayer();
         EntityLivingBase target = (EntityLivingBase) e.getTarget();
         if (!(target instanceof EntityPlayerMP || target instanceof EntityBot)) return;
+        if (isManiac(helper) && helper.getHeldItemMainhand().getItem() == ManiakMod.sack) {
+            Capture.grab((EntityPlayerMP) helper, target);
+            return;
+        }
+        if (Capture.state(target) == Capture.SACK) return;
         if (isManiac(helper) || isDowned(helper) || !isPlaying(target)) return;
         ManiakData data = ManiakData.global();
         ManiakData.Rec rec = data.rec(target.getUniqueID());
@@ -688,6 +769,7 @@ public class GameEvents {
             rec.lives = 1;
             data.markDirty();
             t.revive = 0;
+            Capture.release(target);
         }
     }
 
@@ -705,12 +787,12 @@ public class GameEvents {
 
     /** Only these take hearts. */
     private static boolean isWeapon(Item item) {
-        return item == ManiakMod.cleaver || item == ManiakMod.reaper;
+        return item == ManiakMod.cleaver || item == ManiakMod.reaper || item == ManiakMod.chainsaw;
     }
 
     private static boolean isManiacTool(Item item) {
         return item == ManiakMod.phase || item == ManiakMod.scream || item == ManiakMod.reaper
-                || item == ManiakMod.cleaver;
+                || item == ManiakMod.cleaver || item == ManiakMod.chainsaw || item == ManiakMod.sack;
     }
 
     /** The maniac cannot throw away abilities or weapons (creative can). */
@@ -818,7 +900,7 @@ public class GameEvents {
     private static boolean isGameItem(Item item) {
         return item.getRegistryName() != null && item.getRegistryName().getResourceDomain().equals(ManiakMod.ID)
                 && item != ManiakMod.panel && item != ManiakMod.wrench && item != ManiakMod.gatePlacer && item != ManiakMod.phase
-                && item != ManiakMod.scream && item != ManiakMod.cleaver && item != ManiakMod.reaper && item != ManiakMod.horns && item != ManiakMod.mask
+                && item != ManiakMod.scream && item != ManiakMod.chainsaw && item != ManiakMod.sack && item != ManiakMod.cleaver && item != ManiakMod.reaper && item != ManiakMod.horns && item != ManiakMod.mask
                 && item != ManiakMod.backpack && item != ManiakMod.headlamp && !(item instanceof net.minecraft.item.ItemBlock);
     }
 
@@ -848,6 +930,7 @@ public class GameEvents {
         }
         temps.clear();
         crawling.clear();
+        Capture.clear();
         reviveAll(server);
         for (EntityPlayerMP p : server.getPlayerList().getPlayers()) {
             p.dismountRidingEntity();
@@ -926,7 +1009,7 @@ public class GameEvents {
             }
         }
         Item[] extra = {ManiakMod.bandage, ManiakMod.medkit, ManiakMod.toolbox, ManiakMod.hackchip,
-                ManiakMod.stunner, ManiakMod.cross, ManiakMod.bandage};
+                ManiakMod.stunner, ManiakMod.cross, ManiakMod.bandage, ManiakMod.pepper};
         for (BlockPos pos : free) drop(world, pos, new ItemStack(extra[random.nextInt(extra.length)]));
         List<BlockPos> spots = new ArrayList<BlockPos>(free.isEmpty() ? data.loot : free);
         Collections.shuffle(spots, random);
@@ -972,8 +1055,9 @@ public class GameEvents {
         s.lives = mine.lives;
         s.stamina = (int) t.stamina;
         s.exhausted = t.exhausted;
-        s.downSeconds = (mine.downTicks + 19) / 20;
-        s.frozen = now < t.frozenUntil;
+        s.downSeconds = Capture.state(to) == Capture.FREE ? (mine.downTicks + 19) / 20 : 0;
+        s.hookSeconds = Capture.hookSeconds(to);
+        s.frozen = now < t.frozenUntil || Capture.state(to) == Capture.SACK || Capture.state(to) == Capture.HOOK;
         s.tasks = global.tasks;
         s.owned = mine.owned.clone();
         s.balance = Shop.balance(to);
@@ -989,7 +1073,8 @@ public class GameEvents {
             entry.lives = rec.lives;
             entry.downs = rec.downs;
             entry.dead = rec.dead;
-            entry.downed = rec.downTicks > 0;
+            entry.capture = Capture.state(p);
+            entry.downed = rec.downTicks > 0 && entry.capture == Capture.FREE;
             entry.crawl = crawling.contains(p.getUniqueID());
             entry.worn = rec.worn.clone();
             entry.morphed = p instanceof EntityPlayer && Morphs.isMorphed((EntityPlayer) p);

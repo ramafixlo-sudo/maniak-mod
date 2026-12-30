@@ -20,7 +20,7 @@ import net.minecraftforge.fml.common.registry.EntityEntry;
 import net.minecraftforge.fml.common.registry.EntityEntryBuilder;
 import net.minecraftforge.fml.relauncher.Side;
 
-@Mod(modid = ManiakMod.ID, name = "Maniak", version = "7.1")
+@Mod(modid = ManiakMod.ID, name = "Maniak", version = "8.0")
 @Mod.EventBusSubscriber(modid = ManiakMod.ID)
 public class ManiakMod {
     public static final String ID = "maniak";
@@ -47,6 +47,11 @@ public class ManiakMod {
     public static final Block vent = named(new BlockVent(false), "vent");
     public static final Block ventHidden = named(new BlockVent(true), "vent_hidden");
 
+    public static final Block hook = named(new BlockHook(), "hook");
+
+    public static final Item sack = named(new ItemBoost(), "sack");
+    public static final Item chainsaw = use(ItemUse.Kind.CHAINSAW);
+    public static final Item pepper = use(ItemUse.Kind.PEPPER);
     public static final Item gatePlacer = named(new ItemGate(), "gate_placer");
     public static final Item panel = named(new ItemPanel(), "panel");
     public static final Item stunner = named(new ItemStun(), "stunner");
@@ -67,12 +72,12 @@ public class ManiakMod {
     public static final Item reaper = use(ItemUse.Kind.REAPER);
 
     static Block[] itemBlocks() {
-        return new Block[]{generator, computer, locker, lootSpawn, maniacSpawn, vent, ventHidden, wardrobe};
+        return new Block[]{generator, computer, locker, lootSpawn, maniacSpawn, vent, ventHidden, wardrobe, hook};
     }
 
     static Item[] plainItems() {
         return new Item[]{gatePlacer, panel, stunner, toolbox, hackchip, canister, bandage, medkit, cross,
-                phase, scream, horns, mask, backpack, headlamp, cleaver, reaper, wrench};
+                phase, scream, horns, mask, backpack, headlamp, cleaver, reaper, wrench, sack, chainsaw, pepper};
     }
 
     private static Item use(ItemUse.Kind kind) {
@@ -137,6 +142,19 @@ public class ManiakMod {
                 .id(new ResourceLocation(ID, "bot"), 1)
                 .name(ID + ".bot")
                 .tracker(64, 3, true)
+                .build());
+        e.getRegistry().register(EntityEntryBuilder.create()
+                .entity(EntityCollector.class)
+                .id(new ResourceLocation(ID, "collector"), 2)
+                .name(ID + ".collector")
+                .tracker(80, 3, true)
+                .egg(0x2a1a14, 0xe0901c)
+                .build());
+        e.getRegistry().register(EntityEntryBuilder.create()
+                .entity(EntityHookSeat.class)
+                .id(new ResourceLocation(ID, "hook_seat"), 3)
+                .name(ID + ".hook_seat")
+                .tracker(80, 1, false)
                 .build());
     }
 }
