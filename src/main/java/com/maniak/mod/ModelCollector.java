@@ -201,11 +201,10 @@ public class ModelCollector extends ModelBiped {
             torso.rotateAngleX += s * 0.2F;
         }
         if (carrying) {
-            leftArm.rotateAngleX = -2.6F;
-            leftArm.rotateAngleZ = -0.35F;
-            leftFore.rotateAngleX = -0.9F;
-            sackFull.rotateAngleZ = MathHelper.sin(age * 0.45F) * 0.09F;
-            sackFull.rotateAngleX = MathHelper.sin(age * 0.31F) * 0.07F;
+            // arm stretched back, hauling the rope
+            leftArm.rotateAngleX = 0.85F;
+            leftArm.rotateAngleZ = -0.25F;
+            leftFore.rotateAngleX = -0.2F;
         }
         if (scream) {
             head.rotateAngleX = -0.6F + MathHelper.sin(age * 3F) * 0.08F;
@@ -216,7 +215,8 @@ public class ModelCollector extends ModelBiped {
             rightArm.rotateAngleZ = 1.3F;
             leftArm.rotateAngleZ = -1.3F;
         }
-        sackFull.showModel = carrying;
+        // the full sack is drawn on the floor behind him by SackFx
+        sackFull.showModel = false;
         sackEmpty.showModel = !carrying;
     }
 

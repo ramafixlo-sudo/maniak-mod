@@ -233,3 +233,7 @@ maniak.bot.hint=Положи предмет: бот использует его 
 maniak.inventory.shop=Магазин
 maniak.inventory.wardrobe=Гардероб
 maniak.inventory.lobby=Лобби
+maniak.lobby.want=★ Хочу быть маньяком
+maniak.lobby.unwant=Не хочу быть маньяком
+maniak.roulette.title=Рулетка маньяка
+maniak.roulette.result=%s — маньяк!

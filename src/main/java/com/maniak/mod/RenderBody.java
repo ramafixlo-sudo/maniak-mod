@@ -34,10 +34,16 @@ public class RenderBody extends RenderLivingBase<EntityLivingBase> {
 
     @Override
     public void doRender(EntityLivingBase e, double x, double y, double z, float yaw, float partial) {
+        // a bot in the sack is not seen, and a hooked one is pulled up
+        int capture = SackFx.capture(e);
+        if (e instanceof EntityBot && capture == Capture.SACK && !SackFx.drawingVictim) return;
         ((ModelPlayer) mainModel).isSneak = e.isSneaking();
         GlStateManager.pushMatrix();
         // bots sink into the floor here; players are shifted by the caller
-        if (e instanceof EntityBot) GlStateManager.translate(0, -WorldFx.depth(e.getEntityId()), 0);
+        if (e instanceof EntityBot) {
+            double sink = WorldFx.depth(e.getEntityId()) + (capture == Capture.HOOK ? SackFx.sinking(e) : 0);
+            GlStateManager.translate(0, -sink, 0);
+        }
         super.doRender(e, x, y, z, yaw, partial);
         GlStateManager.popMatrix();
     }
@@ -45,7 +51,7 @@ public class RenderBody extends RenderLivingBase<EntityLivingBase> {
     @Override
     protected void applyRotations(EntityLivingBase e, float age, float yaw, float partial) {
         super.applyRotations(e, age, yaw, partial);
-        if (downed(e) || crawling(e)) {
+        if (downed(e) || crawling(e) || SackFx.drawingVictim) {
             GlStateManager.translate(0, 0.2F, 0);
             GlStateManager.rotate(-90, 1, 0, 0);
             GlStateManager.translate(0, -0.9F, 0);
@@ -74,7 +80,25 @@ public class RenderBody extends RenderLivingBase<EntityLivingBase> {
                                       float scale, Entity e) {
             super.setRotationAngles(swing, amount, age, headYaw, headPitch, scale, e);
             boolean crawl = crawling(e), down = downed(e);
-            if (!crawl && !down) return;
+            boolean hooked = SackFx.capture(e) == Capture.HOOK;
+            boolean stuffed = SackFx.drawingVictim;
+            if (!crawl && !down && !hooked && !stuffed) return;
+            if (hooked || stuffed) {
+                // limp: hanging from the hook, or kicking on the way into the sack
+                float kick = (float) Math.sin(age * (stuffed ? 1.1F : 0.09F)) * (stuffed ? 0.6F : 0.12F);
+                bipedRightArm.rotateAngleX = stuffed ? -2.8F + kick : 0.15F + kick;
+                bipedLeftArm.rotateAngleX = stuffed ? -2.8F - kick : 0.15F - kick;
+                bipedRightArm.rotateAngleZ = 0.2F;
+                bipedLeftArm.rotateAngleZ = -0.2F;
+                bipedRightLeg.rotateAngleX = kick;
+                bipedLeftLeg.rotateAngleX = -kick;
+                bipedRightLeg.rotateAngleZ = 0.05F;
+                bipedLeftLeg.rotateAngleZ = -0.05F;
+                bipedHead.rotateAngleX = hooked ? 0.6F : -0.2F;
+                bipedHead.rotateAngleZ = hooked ? 0.35F : 0;
+                copy();
+                return;
+            }
             float move = down ? 0 : Math.min(1F, amount * 3F);
             float wave = (float) Math.sin(swing * 0.9F) * move;
             float breathe = down ? (float) Math.sin(age * 0.12F) * 0.08F : 0;
@@ -89,6 +113,10 @@ public class RenderBody extends RenderLivingBase<EntityLivingBase> {
             bipedLeftLeg.rotateAngleZ = down ? -0.1F : -0.05F;
             bipedHead.rotateAngleX = down ? -0.35F : -1.25F;
             bipedHead.rotateAngleZ = down ? 0.4F : 0;
+            copy();
+        }
+
+        private void copy() {
             ModelBase.copyModelAngles(bipedHead, bipedHeadwear);
             ModelBase.copyModelAngles(bipedRightArm, bipedRightArmwear);
             ModelBase.copyModelAngles(bipedLeftArm, bipedLeftArmwear);

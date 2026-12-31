@@ -8,7 +8,7 @@ public class ManiakConfig {
     public static int generatorSeconds = 20;
     public static int computerSeconds = 15;
     @Config.Comment("Fuel a generator needs before it can be repaired, percent")
-    public static int generatorFuel = 200;
+    public static int generatorFuelNeeded = 100;
     public static double boostMultiplier = 2.0;
     public static int boostSeconds = 15;
     public static int lives = 3;

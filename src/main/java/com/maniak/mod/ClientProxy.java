@@ -59,6 +59,7 @@ public class ClientProxy extends CommonProxy {
         MinecraftForge.EVENT_BUS.register(this);
         MinecraftForge.EVENT_BUS.register(new Hud());
         MinecraftForge.EVENT_BUS.register(new WorldFx());
+        MinecraftForge.EVENT_BUS.register(new SackFx());
         RenderingRegistry.registerEntityRenderingHandler(EntitySeat.class, manager -> new Render<EntitySeat>(manager) {
             @Override
             public void doRender(EntitySeat e, double x, double y, double z, float yaw, float partial) {
@@ -115,6 +116,10 @@ public class ClientProxy extends CommonProxy {
         mc.addScheduledTask(() -> {
             boolean opened = message.open && !GuiLobby.state.open;
             GuiLobby.state = message;
+            if (!message.roll.isEmpty()) {
+                mc.displayGuiScreen(new GuiRoulette(message.names, message.roll));
+                return;
+            }
             if (mc.currentScreen instanceof GuiLobby) {
                 if (!message.open) mc.displayGuiScreen(null);
             } else if (message.open && (opened || message.show)) {
@@ -330,12 +335,13 @@ public class ClientProxy extends CommonProxy {
             return;
         }
         boolean prone = entry != null && (entry.downed || entry.crawl);
+        boolean hooked = entry != null && entry.capture == Capture.HOOK;
         float depth = WorldFx.depth(p.getEntityId());
         // standing and dressed players stay with Emoticons and its animations
-        if (!prone && depth <= 0) return;
+        if (!prone && !hooked && depth <= 0) return;
 
         GlStateManager.pushMatrix();
-        GlStateManager.translate(0, -depth, 0);
+        GlStateManager.translate(0, -depth - (hooked ? SackFx.sinking(p) : 0), 0);
         if (!morphed && !p.isSpectator()) {
             if (normal == null) {
                 normal = new RenderBody(Minecraft.getMinecraft().getRenderManager(), false);
@@ -356,7 +362,8 @@ public class ClientProxy extends CommonProxy {
         AbstractClientPlayer p = (AbstractClientPlayer) e.getEntityPlayer();
         PacketState.Entry entry = state.entry(p.getName());
         // Emoticons has just drawn this player in its own way: dress its skeleton
-        if (e.isCanceled() && entry != null && !entry.downed && !entry.crawl && Loader.isModLoaded("emoticons")
+        if (e.isCanceled() && entry != null && !entry.downed && !entry.crawl && entry.capture != Capture.SACK
+                && entry.capture != Capture.HOOK && Loader.isModLoaded("emoticons")
                 && !(p.getRidingEntity() instanceof EntitySeat)) {
             EmoticonsCosmetics.render(p, entry, e.getX(), e.getY(), e.getZ(), e.getPartialRenderTick());
         }

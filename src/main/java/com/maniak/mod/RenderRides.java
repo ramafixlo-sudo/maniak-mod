@@ -13,14 +13,14 @@ import org.lwjgl.opengl.GL11;
 
 /** Draws the ferris wheel and the coaster car out of plain coloured beams. */
 public class RenderRides {
-    private static void begin() {
+    static void begin() {
         GlStateManager.disableTexture2D();
         GlStateManager.disableLighting();
         GlStateManager.disableCull();
         Tessellator.getInstance().getBuffer().begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
     }
 
-    private static void end() {
+    static void end() {
         Tessellator.getInstance().draw();
         GlStateManager.enableCull();
         GlStateManager.enableLighting();
@@ -28,7 +28,7 @@ public class RenderRides {
     }
 
     /** A square bar from one point to another. */
-    private static void beam(double x1, double y1, double z1, double x2, double y2, double z2, double r, int color,
+    static void beam(double x1, double y1, double z1, double x2, double y2, double z2, double r, int color,
                              float light) {
         double dx = x2 - x1, dy = y2 - y1, dz = z2 - z1;
         double len = Math.sqrt(dx * dx + dy * dy + dz * dz);

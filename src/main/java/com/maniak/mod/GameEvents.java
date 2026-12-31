@@ -210,14 +210,14 @@ public class GameEvents {
             return;
         }
         ItemStack held = p.getHeldItemMainhand();
-        if (!m.computer && m.fuel < ManiakConfig.generatorFuel) {
+        if (!m.computer && m.fuel < ManiakConfig.generatorFuelNeeded) {
             if (held.getItem() == ManiakMod.canister) {
-                m.fuel = Math.min(ManiakConfig.generatorFuel, m.fuel + ItemCanister.fuel(held));
+                m.fuel = Math.min(ManiakConfig.generatorFuelNeeded, m.fuel + ItemCanister.fuel(held));
                 if (!p.isCreative()) held.shrink(1);
                 data.markDirty();
                 p.world.playSound(null, pos, SoundEvents.ITEM_BUCKET_EMPTY, SoundCategory.BLOCKS, 1F, 1F);
             }
-            message(p, "maniak.msg.fuel", m.fuel, ManiakConfig.generatorFuel);
+            message(p, "maniak.msg.fuel", m.fuel, ManiakConfig.generatorFuelNeeded);
             return;
         }
         Item boost = m.computer ? ManiakMod.hackchip : ManiakMod.toolbox;
@@ -467,8 +467,8 @@ public class GameEvents {
                 if (m.done() || bot.getDistanceSqToCenter(e.getKey()) > 16
                         || m.computer != (item == ManiakMod.hackchip)) continue;
                 if (item == ManiakMod.canister) {
-                    if (m.fuel >= ManiakConfig.generatorFuel) continue;
-                    m.fuel = Math.min(ManiakConfig.generatorFuel, m.fuel + ItemCanister.fuel(stack));
+                    if (m.fuel >= ManiakConfig.generatorFuelNeeded) continue;
+                    m.fuel = Math.min(ManiakConfig.generatorFuelNeeded, m.fuel + ItemCanister.fuel(stack));
                 } else {
                     // a quarter of the job at once
                     m.progress = Math.min(m.need(), m.progress + m.need() / 4.0);
@@ -1096,7 +1096,7 @@ public class GameEvents {
             EntityPlayerMP p = server.getPlayerList().getPlayerByUsername(survivors.get(i).getName());
             if (!spots.isEmpty()) {
                 BlockPos pos = spots.get(i);
-                p.setPositionAndUpdate(pos.getX() + 0.5, pos.getY() + 0.1, pos.getZ() + 0.5);
+                p.setPositionAndUpdate(pos.getX() + 0.5, pos.getY() + 1.05, pos.getZ() + 0.5);
             }
         }
         maniac = server.getPlayerList().getPlayerByUsername(maniacName);
@@ -1185,7 +1185,7 @@ public class GameEvents {
         }
         if (data.loot.isEmpty()) return;
         List<BlockPos> free = new ArrayList<BlockPos>();
-        int fuel = data.total(false) * ManiakConfig.generatorFuel;
+        int fuel = data.total(false) * ManiakConfig.generatorFuelNeeded;
         for (BlockPos pos : data.loot) {
             List<ItemStack> set = data.lootItems.get(pos);
             if (set == null || set.isEmpty()) {

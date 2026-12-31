@@ -1,1 +1,1 @@
-{"parent": "block/block", "textures": {"a": "maniak:blocks/player_spawn", "particle": "maniak:blocks/player_spawn"}, "elements": [{"from": [0, 0, 0], "to": [16, 1, 16], "faces": {"north": {"texture": "#a", "uv": [0, 0, 16, 16]}, "south": {"texture": "#a", "uv": [0, 0, 16, 16]}, "east": {"texture": "#a", "uv": [0, 0, 16, 16]}, "west": {"texture": "#a", "uv": [0, 0, 16, 16]}, "up": {"texture": "#a", "uv": [0, 0, 16, 16]}, "down": {"texture": "#a", "uv": [0, 0, 16, 16]}}}]}
+{"parent":"block/cube_all","textures":{"all":"maniak:blocks/player_spawn"}}

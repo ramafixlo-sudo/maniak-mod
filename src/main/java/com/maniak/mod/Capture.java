@@ -74,7 +74,8 @@ public class Capture {
         h.victim = victim;
         h.carrier = maniac.getUniqueID();
         h.safe = new double[]{maniac.posX, maniac.posY, maniac.posZ};
-        mount(h, maniac.posX, maniac.posY + 1.2, maniac.posZ);
+        mount(h, maniac.posX, maniac.posY, maniac.posZ);
+        GameEvents.freeze(maniac, 32);
         held.put(victim.getUniqueID(), h);
         say(maniac, "maniak.msg.grabbed", victim.getName());
         victim.world.playSound(null, victim.getPosition(), SoundEvents.ITEM_ARMOR_EQUIP_LEATHER, SoundCategory.HOSTILE, 1.5F, 0.5F);
@@ -188,7 +189,7 @@ public class Capture {
                 }
                 h.safe = new double[]{maniac.posX, maniac.posY, maniac.posZ};
                 double a = Math.toRadians(maniac.renderYawOffset);
-                place(h, maniac.posX + Math.sin(a) * 0.7, maniac.posY + 1.2, maniac.posZ - Math.cos(a) * 0.7);
+                place(h, maniac.posX + Math.sin(a) * 1.4, maniac.posY, maniac.posZ - Math.cos(a) * 1.4);
             } else {
                 if (v.world.getBlockState(h.hook).getBlock() != ManiakMod.hook) {
                     release(v);
