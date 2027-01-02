@@ -46,39 +46,39 @@ public class ShopScreens {
             int x = width / 2 - 150, y = height / 2 - 100;
             String[] tabs = {"cases", "items", "upgrades", "exchange"};
             for (int i = 0; i < 4; i++) {
-                GuiButton b = new GuiButton(i, x + 6 + i * 58, y + 36, 56, 20, I18n.format("maniak.shop.tab." + tabs[i]));
+                GuiButton b = new Ui.Button(i, x + 6 + i * 58, y + 36, 56, 20, I18n.format("maniak.shop.tab." + tabs[i]));
                 b.enabled = tab != i;
                 buttonList.add(b);
             }
-            buttonList.add(new GuiButton(9, x + 238, y + 36, 56, 20, I18n.format("maniak.wins.title")));
-            buttonList.add(new GuiButton(4, x + 6, y + 176, 140, 20, I18n.format("maniak.wardrobe.title")));
-            buttonList.add(new GuiButton(5, x + 154, y + 176, 140, 20, I18n.format("gui.done")));
+            buttonList.add(new Ui.Button(9, x + 238, y + 36, 56, 20, I18n.format("maniak.wins.title")));
+            buttonList.add(new Ui.Button(4, x + 6, y + 176, 140, 20, I18n.format("maniak.wardrobe.title")));
+            buttonList.add(new Ui.Button(5, x + 154, y + 176, 140, 20, I18n.format("gui.done")));
             String typed = amount == null ? "1" : amount.getText();
             amount = new GuiTextField(0, fontRenderer, x + 100, y + 90, 100, 18);
             amount.setMaxStringLength(6);
             amount.setText(typed);
             amount.setFocused(true);
             if (tab == 3) {
-                buttonList.add(new GuiButton(30, x + 40, y + 130, 105, 20, I18n.format("maniak.shop.exchange")));
-                buttonList.add(new GuiButton(31, x + 155, y + 130, 105, 20, I18n.format("maniak.shop.exchangeall")));
+                buttonList.add(new Ui.Button(30, x + 40, y + 130, 105, 20, I18n.format("maniak.shop.exchange")));
+                buttonList.add(new Ui.Button(31, x + 155, y + 130, 105, 20, I18n.format("maniak.shop.exchangeall")));
             } else if (tab == 0) {
-                buttonList.add(new GuiButton(10, x + 30, y + 140, 100, 20,
+                buttonList.add(new Ui.Button(10, x + 30, y + 140, 100, 20,
                         I18n.format("maniak.shop.buy", ManiakConfig.accessoryCaseCoins)));
-                buttonList.add(new GuiButton(11, x + 170, y + 140, 100, 20,
+                buttonList.add(new Ui.Button(11, x + 170, y + 140, 100, 20,
                         I18n.format("maniak.shop.buy", ManiakConfig.clothingCaseCoins)));
             } else if (tab == 1) {
                 for (int row = 0; row < ROWS; row++) {
                     int id = page * ROWS + row;
                     if (id >= Cosmetics.ALL.size()) break;
                     int price = Cosmetics.ALL.get(id).clothing ? ManiakConfig.clothingCoins : ManiakConfig.accessoryCoins;
-                    buttonList.add(new GuiButton(100 + id, x + 214, y + 60 + row * 16, 80, 16,
+                    buttonList.add(new Ui.Button(100 + id, x + 214, y + 60 + row * 16, 80, 16,
                             I18n.format("maniak.shop.price", price)));
                 }
-                buttonList.add(new GuiButton(6, x + 6, y + 156, 30, 18, "<"));
-                buttonList.add(new GuiButton(7, x + 264, y + 156, 30, 18, ">"));
+                buttonList.add(new Ui.Button(6, x + 6, y + 156, 30, 18, "<"));
+                buttonList.add(new Ui.Button(7, x + 264, y + 156, 30, 18, ">"));
             } else if (tab == 2) {
                 for (int i = 0; i < 3; i++) {
-                    buttonList.add(new GuiButton(20 + i, x + 214, y + 66 + i * 34, 80, 20,
+                    buttonList.add(new Ui.Button(20 + i, x + 214, y + 66 + i * 34, 80, 20,
                             I18n.format("maniak.shop.price", ManiakConfig.upgradeCoins)));
                 }
             }
@@ -141,20 +141,25 @@ public class ShopScreens {
             if (tab == 3 && amount != null) amount.mouseClicked(mouseX, mouseY, button);
         }
 
+        /** A case with metal corners, a lock and a light behind it. */
         private void caseIcon(int x, int y, int color) {
-            drawRect(x, y, x + 60, y + 40, color);
-            drawRect(x, y, x + 60, y + 12, 0x60FFFFFF);
-            drawRect(x, y + 11, x + 60, y + 13, 0xFF202020);
-            drawRect(x + 25, y + 8, x + 35, y + 19, 0xFFFFD700);
+            float pulse = (float) Math.sin(Minecraft.getSystemTime() / 350D + x);
+            Ui.glow(x + 30, y + 20, 48, color, 0.5F + 0.2F * pulse);
+            Ui.tile(x, y + 12, 60, 30, color);
+            Ui.tile(x - 2, y, 64, 14, color);
+            for (int side = 0; side < 2; side++) {
+                Ui.tile(x + 5 + side * 44, y, 6, 42, 0xFF8A8F9E);
+            }
+            Ui.tile(x + 23, y + 8, 14, 13, 0xFFE0B020);
+            drawRect(x + 29, y + 13, x + 31, y + 18, 0xFF201808);
         }
 
         @Override
         public void drawScreen(int mouseX, int mouseY, float partial) {
-            drawDefaultBackground();
+            Ui.dim(width, height);
             int x = width / 2 - 150, y = height / 2 - 100;
-            drawRect(x, y, x + 300, y + 200, 0xF0101018);
-            drawRect(x, y, x + 300, y + 16, 0xFF2A55CC);
-            Hud.center(fontRenderer, I18n.format("maniak.shop.title"), x + 150, y + 4, 0xFFFFFF);
+            Ui.window(fontRenderer, x, y, 300, 200, Ui.BLUE, I18n.format("maniak.shop.title"));
+            Ui.inset(x + 3, y + 58, 294, 115);
             Hud.center(fontRenderer, I18n.format("maniak.shop.balance", ClientProxy.state.balance, ClientProxy.state.myWins),
                     x + 150, y + 22, 0xFFD700);
             if (tab == 0) {
@@ -166,8 +171,9 @@ public class ShopScreens {
                 for (int row = 0; row < ROWS; row++) {
                     int id = page * ROWS + row;
                     if (id >= Cosmetics.ALL.size()) break;
-                    drawRect(x + 6, y + 61 + row * 16, x + 10, y + 75 + row * 16, color(id));
-                    fontRenderer.drawStringWithShadow(name(id), x + 14, y + 64 + row * 16, 0xFFFFFF);
+                    Ui.row(x + 6, y + 60 + row * 16, 206, 16, 0x2A2C38);
+                    Ui.tile(x + 10, y + 63 + row * 16, 6, 10, color(id));
+                    fontRenderer.drawStringWithShadow(fontRenderer.trimStringToWidth(name(id), 190), x + 20, y + 64 + row * 16, 0xFFFFFF);
                 }
                 Hud.center(fontRenderer, (page + 1) + " / " + (Cosmetics.ALL.size() + ROWS - 1) / ROWS, x + 150, y + 161, 0xAAAAAA);
             } else if (tab == 3) {
@@ -183,7 +189,7 @@ public class ShopScreens {
                             x + 8, rowY, 0xFFFFFF);
                     fontRenderer.drawString(I18n.format("maniak.up." + UPGRADES[i] + ".info"), x + 8, rowY + 21, 0x999999);
                     for (int k = 0; k < 10; k++) {
-                        drawRect(x + 8 + k * 20, rowY + 11, x + 26 + k * 20, rowY + 18, k < level ? 0xFF33CC55 : 0xFF404050);
+                        Ui.tile(x + 8 + k * 20, rowY + 11, 18, 7, k < level ? 0xFF33CC55 : 0xFF404050);
                     }
                 }
             }
@@ -216,16 +222,17 @@ public class ShopScreens {
 
         @Override
         public void drawScreen(int mouseX, int mouseY, float partial) {
-            drawDefaultBackground();
+            Ui.dim(width, height);
             float t = Math.min(1, (Minecraft.getSystemTime() - start) / (float) TIME);
             float eased = 1 - (1 - t) * (1 - t) * (1 - t);
             int shift = (int) (WINNER * CARD * eased);
             int y = height / 2 - 30;
-            drawRect(0, y - 4, width, y + 64, 0xE0000000);
+            Ui.frame(-16, y - 2, width + 32, 64);
+            if (t >= 1) Ui.glow(width / 2, y + 30, 120, color(cards[WINNER]), 0.8F);
             for (int i = 0; i < cards.length; i++) {
                 int x = width / 2 - CARD / 2 + i * CARD - shift;
                 if (x > width || x < -CARD) continue;
-                drawRect(x + 2, y, x + CARD - 2, y + 60, color(cards[i]));
+                Ui.tile(x + 2, y, CARD - 4, 60, color(cards[i]));
                 String[] words = name(cards[i]).split(": ");
                 for (int line = 0; line < words.length; line++) {
                     Hud.center(fontRenderer, fontRenderer.trimStringToWidth(words[line], CARD - 6),
@@ -290,13 +297,11 @@ public class ShopScreens {
 
         @Override
         public void drawScreen(int mouseX, int mouseY, float partial) {
-            drawDefaultBackground();
+            Ui.dim(width, height);
             int x = left(), y = top();
-            drawRect(x, y, x + 320, y + 200, 0xF0101018);
-            drawRect(x, y, x + 320, y + 16, 0xFF2A55CC);
-            Hud.center(fontRenderer, I18n.format("maniak.wardrobe.title"), x + 160, y + 4, 0xFFFFFF);
+            Ui.window(fontRenderer, x, y, 320, 200, Ui.PURPLE, I18n.format("maniak.wardrobe.title"));
             for (int i = 0; i < Cosmetics.SLOTS; i++) {
-                drawRect(x + 4, y + 20 + i * 20, x + 74, y + 38 + i * 20, i == slot ? 0xFF2A55CC : 0xFF303040);
+                Ui.row(x + 4, y + 20 + i * 20, 70, 18, i == slot ? 0x2A55CC : 0x2A2C38);
                 Hud.center(fontRenderer, I18n.format("maniak.slot." + Cosmetics.SLOT_NAMES[i]), x + 39, y + 25 + i * 20, 0xFFFFFF);
             }
             PacketState.Entry me = ClientProxy.state.entry(mc.player.getName());
@@ -305,8 +310,8 @@ public class ShopScreens {
                 if (ids[i] < 0) continue;
                 boolean worn = me != null && me.worn[slot] == ids[i] + 1;
                 int rowY = y + 20 + i * 18;
-                drawRect(x + 200, rowY, x + 316, rowY + 16, worn ? 0xFF2E8B57 : 0xFF303040);
-                drawRect(x + 201, rowY + 1, x + 205, rowY + 15, color(ids[i]));
+                Ui.row(x + 200, rowY, 116, 17, worn ? 0x2E8B57 : 0x2A2C38);
+                Ui.tile(x + 203, rowY + 3, 4, 11, color(ids[i]));
                 fontRenderer.drawStringWithShadow(fontRenderer.trimStringToWidth(name(ids[i]), 106), x + 208, rowY + 4, 0xFFFFFF);
             }
             if (count() == 0) {
@@ -314,7 +319,8 @@ public class ShopScreens {
             } else if (count() > ROWS) {
                 Hud.center(fontRenderer, "< " + (page + 1) + " >", x + 258, y + 186, 0xFFFFFF);
             }
-            drawRect(x + 80, y + 20, x + 194, y + 196, 0xFF202030);
+            Ui.inset(x + 80, y + 20, 114, 176);
+            Ui.glow(x + 137, y + 178, 56, 0x8050E0, 0.55F);
             if (me != null && (me.team == 0 || me.morphed)) {
                 Hud.center(fontRenderer, I18n.format("maniak.msg.survivoronly"), x + 137, y + 24, 0xFF5555);
             }

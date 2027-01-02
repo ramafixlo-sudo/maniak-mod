@@ -138,7 +138,8 @@ public class GuiMinigame extends GuiScreen {
     }
 
     private void box(int x, int y, int w, int h, int color) {
-        drawRect(x, y, x + w, y + h, color);
+        if ((color >>> 24) == 0xFF) Ui.tile(x, y, w, h, color);
+        else drawRect(x, y, x + w, y + h, color);
     }
 
     private void text(String s, int x, int y, int color) {
@@ -149,10 +150,10 @@ public class GuiMinigame extends GuiScreen {
     public void drawScreen(int mouseX, int mouseY, float partial) {
         int x = left(), y = top();
         boolean pc = type >= 12;
-        box(x, y, W, H, pc ? 0xF0D4D0C8 : 0xF0303030);
-        box(x + 1, y + 1, W - 2, 13, pc ? 0xFF0A50C8 : 0xFF8A5A00);
-        fontRenderer.drawString(I18n.format("maniak.game." + type), x + 4, y + 4, 0xFFFFFF);
-        box(x + 2, y + H - 6, (int) ((W - 4) * Math.max(0, 1 - time() / (float) limit())), 4, 0xFFE04030);
+        Ui.dim(width, height);
+        Ui.window(fontRenderer, x, y, W, H, pc ? Ui.BLUE : Ui.ORANGE, I18n.format("maniak.game." + type));
+        Ui.inset(x + 3, y + 19, W - 6, H - 29);
+        Ui.bar(x + 4, y + H - 7, W - 8, 4, 1 - time() / (float) limit(), time() > limit() * 0.7F ? 0xFF3020 : 0xE8A020);
         switch (kind) {
             case SPARK:
                 box(x + 10, y + 65, 180, 20, 0xFF101010);
@@ -205,7 +206,7 @@ public class GuiMinigame extends GuiScreen {
                 box(x + targetX + 51, y + targetY + 1, 10, 9, 0xFF202020);
                 fontRenderer.drawString("x", x + targetX + 54, y + targetY + 1, 0xFFFFFF);
                 fontRenderer.drawString("VIRUS!", x + targetX + 14, y + targetY + 19, 0xB02020);
-                text(step + " / 5", x + W / 2, y + H - 18, 0x404040);
+                text(step + " / 5", x + W / 2, y + H - 18, 0xFFFFFF);
                 break;
             case PRESSURE:
                 box(x + 80, y + 22, 40, 100, 0xFF101010);
@@ -262,7 +263,7 @@ public class GuiMinigame extends GuiScreen {
                 break;
             }
             case MATH:
-                text(word.toString(), x + W / 2, y + 40, pc ? 0x0A50C8 : 0xFFFF55);
+                text(word.toString(), x + W / 2, y + 40, pc ? 0x66BBFF : 0xFFFF55);
                 for (int i = 0; i < 4; i++) {
                     box(x + 14 + i * 45, y + 75, 38, 30, 0xFF606060);
                     text(String.valueOf(value[i]), x + 33 + i * 45, y + 86, 0xFFFFFF);

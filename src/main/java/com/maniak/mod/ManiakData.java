@@ -46,6 +46,7 @@ public class ManiakData extends WorldSavedData {
         public int coins; // shop money, only obtained by exchanging wins
         public int downs = ManiakConfig.knockdowns; // times the player may still be knocked down
         public final int[] upgrades = new int[3]; // medic, engineer, runner
+        public int skin; // of the maniac: 0 usual, 1 New Year
     }
 
     public final Map<BlockPos, Machine> machines = new LinkedHashMap<BlockPos, Machine>();
@@ -59,6 +60,15 @@ public class ManiakData extends WorldSavedData {
     public final Map<BlockPos, List<ItemStack>> lootItems = new HashMap<BlockPos, List<ItemStack>>();
     /** Spots that spawn one random entry of their list instead of all of them. */
     public final Set<BlockPos> lootOneOf = new LinkedHashSet<BlockPos>();
+    public final Set<BlockPos> rails = new LinkedHashSet<BlockPos>();
+    public final Set<BlockPos> neutral = new LinkedHashSet<BlockPos>();
+    public final Set<BlockPos> helipads = new LinkedHashSet<BlockPos>();
+    public final Set<BlockPos> traps = new LinkedHashSet<BlockPos>();
+    public final Set<BlockPos> radios = new LinkedHashSet<BlockPos>();
+    /** What the maniac gets when a round starts. */
+    public final List<ItemStack> kit = new ArrayList<ItemStack>();
+    /** The radio code of this round. */
+    public int code;
     public boolean tasks;
 
     public ManiakData() {
@@ -154,6 +164,15 @@ public class ManiakData extends WorldSavedData {
         readSet(tag, "spawns", spawns);
         readSet(tag, "playerSpawns", playerSpawns);
         readSet(tag, "rides", rides);
+        readSet(tag, "rails", rails);
+        readSet(tag, "neutral", neutral);
+        readSet(tag, "helipads", helipads);
+        readSet(tag, "radios", radios);
+        readSet(tag, "traps", traps);
+        code = tag.getInteger("code");
+        kit.clear();
+        NBTTagList kitList = tag.getTagList("kit", 10);
+        for (int i = 0; i < kitList.tagCount(); i++) kit.add(new ItemStack(kitList.getCompoundTagAt(i)));
         NBTTagList p = tag.getTagList("players", 10);
         for (int i = 0; i < p.tagCount(); i++) {
             NBTTagCompound c = p.getCompoundTagAt(i);
@@ -166,6 +185,7 @@ public class ManiakData extends WorldSavedData {
             r.coins = c.getInteger("coins");
             int[] worn = c.getIntArray("worn");
             System.arraycopy(worn, 0, r.worn, 0, Math.min(worn.length, r.worn.length));
+            r.skin = c.getInteger("skin");
             if (c.hasKey("downs")) r.downs = c.getInteger("downs");
             int[] up = c.getIntArray("upgrades");
             System.arraycopy(up, 0, r.upgrades, 0, Math.min(up.length, r.upgrades.length));
@@ -203,6 +223,15 @@ public class ManiakData extends WorldSavedData {
         writeSet(tag, "spawns", spawns);
         writeSet(tag, "playerSpawns", playerSpawns);
         writeSet(tag, "rides", rides);
+        writeSet(tag, "rails", rails);
+        writeSet(tag, "neutral", neutral);
+        writeSet(tag, "helipads", helipads);
+        writeSet(tag, "radios", radios);
+        writeSet(tag, "traps", traps);
+        tag.setInteger("code", code);
+        NBTTagList kitList = new NBTTagList();
+        for (ItemStack stack : kit) kitList.appendTag(stack.writeToNBT(new NBTTagCompound()));
+        tag.setTag("kit", kitList);
         NBTTagList p = new NBTTagList();
         for (Map.Entry<UUID, Rec> e : players.entrySet()) {
             NBTTagCompound c = new NBTTagCompound();
@@ -213,6 +242,7 @@ public class ManiakData extends WorldSavedData {
             c.setLong("owned", e.getValue().owned[0]);
             c.setLong("owned2", e.getValue().owned[1]);
             c.setInteger("coins", e.getValue().coins);
+            c.setInteger("skin", e.getValue().skin);
             c.setIntArray("worn", e.getValue().worn.clone());
             c.setInteger("downs", e.getValue().downs);
             c.setIntArray("upgrades", e.getValue().upgrades.clone());

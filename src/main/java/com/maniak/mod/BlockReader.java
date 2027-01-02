@@ -50,6 +50,8 @@ public class BlockReader extends Block {
         if (player.getHeldItem(hand).getItem() != ManiakMod.keycard) {
             player.sendStatusMessage(new TextComponentTranslation("maniak.msg.needcard"), true);
             world.playSound(null, pos, SoundEvents.BLOCK_NOTE_BASS, SoundCategory.BLOCKS, 1F, 0.6F);
+        } else if (!ManiakData.get(world).machines.isEmpty() && !ManiakData.get(world).allDone()) {
+            player.sendStatusMessage(new TextComponentTranslation("maniak.msg.radio.locked"), true);
         } else if (!state.getValue(ON)) {
             set(world, pos, true);
             world.scheduleUpdate(pos, this, 100);

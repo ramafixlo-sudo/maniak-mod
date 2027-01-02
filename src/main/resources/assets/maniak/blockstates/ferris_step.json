@@ -1,0 +1,10 @@
+{
+ "variants": {
+  "low=false": {
+   "model": "maniak:helipad"
+  },
+  "low=true": {
+   "model": "maniak:helipad"
+  }
+ }
+}

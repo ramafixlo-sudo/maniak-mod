@@ -37,4 +37,6 @@ public class ManiakConfig {
     public static int hookSeconds = 60;
     public static int hookEscapePercent = 15;
     public static int chainsawCooldownSeconds = 20;
+    public static int trapCooldownSeconds = 25;
+    public static int trapLimit = 3;
 }

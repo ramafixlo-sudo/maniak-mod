@@ -36,31 +36,47 @@ def paint(im, box, color, spread=12, stains=0, seams=False, rust=False):
                 d.line([(x, y - 4), (x + 3, y + 4)], fill=(205, 186, 140, 255), width=2)
 
 
-im = Image.new('RGBA', (128 * S, 128 * S))
-paint(im, (0, 0, 64, 32), cloth, stains=40, seams=True)
-paint(im, (64, 0, 96, 32), leather, stains=22, seams=True)
-paint(im, (96, 0, 128, 32), (58, 52, 50), stains=14, seams=True)
-paint(im, (0, 32, 32, 64), skin, stains=18, seams=True)
-paint(im, (32, 32, 72, 64), skin, stains=10)
-paint(im, (72, 32, 128, 64), burlap, spread=22, stains=24, seams=True)
-paint(im, (0, 64, 64, 80), iron, spread=16, stains=34, rust=True)
-paint(im, (64, 64, 104, 88), black, spread=7)
-paint(im, (104, 64, 120, 80), amber, spread=30)
-paint(im, (0, 80, 64, 96), (112, 112, 120), spread=26, stains=12, rust=True)
-# face behind the cage: stitched mouth and a sunken dead eye; head front face is u41..50, v41..51
-d = ImageDraw.Draw(im)
+def entity(name, coat, apron, legs, sackcloth, glow, extra_seed):
+    random.seed(extra_seed)
+    im = Image.new('RGBA', (128 * S, 128 * S))
+    paint(im, (0, 0, 64, 32), coat, stains=40, seams=True)
+    paint(im, (64, 0, 96, 32), apron, stains=22, seams=True)
+    paint(im, (96, 0, 128, 32), legs, stains=14, seams=True)
+    paint(im, (0, 32, 32, 64), skin, stains=18, seams=True)
+    paint(im, (32, 32, 72, 64), skin, stains=10)
+    paint(im, (72, 32, 128, 64), sackcloth, spread=22, stains=24, seams=True)
+    paint(im, (0, 64, 64, 80), iron, spread=16, stains=34, rust=True)
+    paint(im, (64, 64, 104, 88), black, spread=7)
+    paint(im, (104, 64, 120, 80), glow, spread=30)
+    paint(im, (0, 80, 64, 96), (112, 112, 120), spread=26, stains=12, rust=True)
+    # face behind the cage: stitched mouth and a sunken dead eye; head front face is u41..50, v41..51
+    d = ImageDraw.Draw(im)
 
 
-def face(x0, y0, x1, y1, color):
-    d.rectangle([x0 * S, y0 * S, x1 * S - 1, y1 * S - 1], fill=color)
+    def face(x0, y0, x1, y1, color):
+        d.rectangle([x0 * S, y0 * S, x1 * S - 1, y1 * S - 1], fill=color)
 
 
-face(42, 43, 45, 45, (18, 10, 10, 255))
-face(46, 43, 49, 45, (18, 10, 10, 255))
-face(43, 47, 48, 49, (30, 12, 12, 255))
-for x in range(43, 49):
-    d.line([(x * S + 1, 46 * S + 2), (x * S + 3, 49 * S + 1)], fill=(210, 190, 150, 255), width=2)
-im.save(R + 'textures/entity/collector.png')
+    face(42, 43, 45, 45, (18, 10, 10, 255))
+    face(46, 43, 49, 45, (18, 10, 10, 255))
+    face(43, 47, 48, 49, (30, 12, 12, 255))
+    for x in range(43, 49):
+        d.line([(x * S + 1, 46 * S + 2), (x * S + 3, 49 * S + 1)], fill=(210, 190, 150, 255), width=2)
+    # chainsaw paint and steel, then the holiday things
+    paint(im, (0, 96, 48, 114), (176, 34, 26), spread=12, stains=14, rust=False)
+    paint(im, (48, 96, 88, 116), (168, 172, 182), spread=20, stains=8, rust=True)
+    paint(im, (88, 96, 128, 112), (188, 24, 36), spread=10)
+    paint(im, (0, 114, 48, 128), (236, 238, 244), spread=18)
+    for i, color in enumerate(((255, 40, 40), (40, 230, 70), (60, 130, 255), (255, 220, 40))):
+        paint(im, (64 + i * 8, 88, 72 + i * 8, 96), color, spread=20)
+    im.save(R + 'textures/entity/' + name)
+
+
+
+
+
+entity('collector.png', cloth, leather, (58, 52, 50), burlap, amber, 21)
+entity('collector_newyear.png', (170, 26, 34), (28, 110, 52), (130, 20, 30), (178, 32, 40), (120, 220, 255), 21)
 
 
 def cube(a, b, texture):

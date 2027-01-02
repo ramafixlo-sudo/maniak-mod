@@ -50,9 +50,11 @@ public class Intro {
 
     private static void loading(FontRenderer font, int w, int h, float done) {
         Gui.drawRect(0, 0, w, h, 0xFF000000);
+        Ui.dim(w, h);
+        Ui.frame(w / 2 - 100, h / 2 - 26, 200, 44);
+        Ui.stripes(w / 2 - 60, h / 2 - 40, 120, 4);
         Hud.center(font, I18n.format("maniak.intro.loading", (int) (done * 100)), w / 2, h / 2 - 16, 0xFFFFFF);
-        Gui.drawRect(w / 2 - 91, h / 2, w / 2 + 91, h / 2 + 8, 0xFF303030);
-        Gui.drawRect(w / 2 - 90, h / 2 + 1, w / 2 - 90 + (int) (180 * done), h / 2 + 7, 0xFFB01818);
+        Ui.bar(w / 2 - 90, h / 2, 180, 9, done, 0xC01C20);
     }
 
     private static void trees(int w, int ground, int shift, int tall, int gap, int color) {

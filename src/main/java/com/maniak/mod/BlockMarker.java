@@ -47,7 +47,7 @@ public class BlockMarker extends Block {
             data.markDirty();
             player.sendStatusMessage(new TextComponentTranslation(one ? "maniak.msg.lootone" : "maniak.msg.lootall"), true);
         } else {
-            player.displayGUIChest(new LootMenu(data, pos));
+            player.openGui(ManiakMod.instance, GuiHandler.LOOT, world, pos.getX(), pos.getY(), pos.getZ());
         }
         return true;
     }

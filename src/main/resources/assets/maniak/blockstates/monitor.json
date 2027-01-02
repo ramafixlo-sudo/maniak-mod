@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "maniak:monitor"
+  },
+  "facing=east": {
+   "model": "maniak:monitor",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "maniak:monitor",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "maniak:monitor",
+   "y": 270
+  }
+ }
+}

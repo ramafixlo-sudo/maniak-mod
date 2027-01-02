@@ -11,6 +11,8 @@ import net.minecraft.util.ResourceLocation;
 
 public class RenderCollector extends RenderLiving<EntityCollector> {
     static final ResourceLocation TEXTURE = new ResourceLocation(ManiakMod.ID, "textures/entity/collector.png");
+    private static final ResourceLocation NEW_YEAR =
+            new ResourceLocation(ManiakMod.ID, "textures/entity/collector_newyear.png");
 
     public RenderCollector(RenderManager manager) {
         super(manager, new ModelCollector(), 0.8F);
@@ -20,10 +22,11 @@ public class RenderCollector extends RenderLiving<EntityCollector> {
             public void doRenderLayer(EntityCollector e, float limbSwing, float limbSwingAmount, float partial,
                                       float age, float headYaw, float headPitch, float scale) {
                 ItemStack stack = e.getHeldItemMainhand();
-                if (stack.isEmpty()) return;
+                // the chainsaw is part of the body model, held in both hands
+                if (stack.isEmpty() || stack.getItem() == ManiakMod.chainsaw) return;
                 GlStateManager.pushMatrix();
                 model.toHand(0.0625F);
-                GlStateManager.translate(0, 0.78F, -0.1F);
+                GlStateManager.translate(0, 0.12F, -0.05F);
                 GlStateManager.rotate(-90, 1, 0, 0);
                 GlStateManager.rotate(180, 0, 1, 0);
                 GlStateManager.scale(1.5F, 1.5F, 1.5F);
@@ -41,6 +44,6 @@ public class RenderCollector extends RenderLiving<EntityCollector> {
 
     @Override
     protected ResourceLocation getEntityTexture(EntityCollector e) {
-        return TEXTURE;
+        return ModelCollector.skin(e) == 1 ? NEW_YEAR : TEXTURE;
     }
 }

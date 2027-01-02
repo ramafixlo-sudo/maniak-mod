@@ -18,7 +18,14 @@ public class RenderBody extends RenderLivingBase<EntityLivingBase> {
     public RenderBody(RenderManager manager, boolean slim) {
         super(manager, new Pose(slim), 0.5F);
         addLayer(new LayerBipedArmor(this));
-        addLayer(new LayerHeldItem(this));
+        addLayer(new LayerHeldItem(this) {
+            @Override
+            public void doRenderLayer(EntityLivingBase e, float swing, float amount, float partial, float age,
+                                      float yaw, float pitch, float scale) {
+                if (!LayerChainsaw.holds(e)) super.doRenderLayer(e, swing, amount, partial, age, yaw, pitch, scale);
+            }
+        });
+        addLayer(new LayerChainsaw((ModelPlayer) mainModel));
         addLayer(new LayerAccessories(this, (ModelPlayer) mainModel));
     }
 
@@ -80,6 +87,18 @@ public class RenderBody extends RenderLivingBase<EntityLivingBase> {
                                       float scale, Entity e) {
             super.setRotationAngles(swing, amount, age, headYaw, headPitch, scale, e);
             boolean crawl = crawling(e), down = downed(e);
+            if (e instanceof EntityLivingBase && LayerChainsaw.holds((EntityLivingBase) e) && !crawl && !down) {
+                // one hand low on the rear handle, the other reaching to the hoop on top
+                float run = Math.max(0, Math.min(1, (amount - 0.35F) * 2F));
+                bipedRightArm.rotateAngleX = -0.39F - run * 0.3F;
+                bipedRightArm.rotateAngleY = 0;
+                bipedRightArm.rotateAngleZ = -0.47F - run * 0.08F;
+                bipedLeftArm.rotateAngleX = -0.77F - run * 0.25F;
+                bipedLeftArm.rotateAngleY = 0;
+                bipedLeftArm.rotateAngleZ = 0.89F + run * 0.35F;
+                copy();
+                return;
+            }
             boolean hooked = SackFx.capture(e) == Capture.HOOK;
             boolean stuffed = SackFx.drawingVictim;
             if (!crawl && !down && !hooked && !stuffed) return;

@@ -5,6 +5,7 @@ import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.resources.I18n;
+import net.minecraft.init.SoundEvents;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.RayTraceResult;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
@@ -19,6 +20,7 @@ public class Hud {
     private String oldTask = "";
     private String task = "";
     private long changed;
+    private boolean sawReloading;
 
     @SubscribeEvent
     public void pre(RenderGameOverlayEvent.Pre e) {
@@ -46,6 +48,7 @@ public class Hud {
                 && mc.world.getBlockState(look.getBlockPos()).getBlock() == ManiakMod.wardrobe) {
             center(font, I18n.format("maniak.hud.wardrobe"), w / 2, h / 2 + 8, 0xFFFF55);
         }
+        saw(font, w, h, e.getPartialTicks());
         if (s.tasks) task(font, s);
         if (s.playing) vitals(font, s, w, h);
         if (ClientProxy.aimed != null && mc.currentScreen == null) {
@@ -69,6 +72,14 @@ public class Hud {
             Gui.drawRect(0, 0, w, h, 0xC8100A04);
             center(font, I18n.format("maniak.hud.sack"), w / 2, h / 2 - 30, 0xFFAA55);
         }
+        if (s.heliPhase > 0) {
+            String key = s.heliPhase == 1 ? "maniak.hud.heli.coming" : s.heliPhase == 2 ? "maniak.hud.heli.board"
+                    : "maniak.hud.heli.gone";
+            String text = I18n.format(key, s.heliSeconds);
+            int half = font.getStringWidth(text) / 2 + 8;
+            Ui.row(w / 2 - half, 40, half * 2, 15, s.heliPhase == 2 ? 0x185020 : 0x4A3A10);
+            center(font, text, w / 2, 44, s.heliPhase == 2 ? 0x66FF77 : 0xFFD040);
+        }
         Intro.draw(font, w, h);
     }
 
@@ -77,15 +88,12 @@ public class Hud {
         if (bannerStart == 0 || age > 4000) return;
         float open = Math.min(1F, Math.min(age, 4000 - age) / 350F);
         int half = (int) (w / 2 * open), y = h / 4;
-        Gui.drawRect(w / 2 - half, y, w / 2 + half, y + 42, 0xC0000000);
-        Gui.drawRect(w / 2 - half, y, w / 2 + half, y + 2, 0xFFFFB000);
-        Gui.drawRect(w / 2 - half, y + 40, w / 2 + half, y + 42, 0xFFFFB000);
+        Gui.drawRect(w / 2 - half, y, w / 2 + half, y + 42, 0xD0060608);
+        Ui.glow(w / 2, y + 21, Math.max(1, half / 2), 0xE08010, 0.35F);
+        Ui.stripes(w / 2 - half, y - 4, half * 2, 4);
+        Ui.stripes(w / 2 - half, y + 42, half * 2, 4);
         if (open < 1) return;
-        GlStateManager.pushMatrix();
-        GlStateManager.translate(w / 2F, y + 7, 0);
-        GlStateManager.scale(2, 2, 1);
-        center(font, I18n.format("maniak.banner.generators", bannerDone, bannerTotal), 0, 0, 0xFFD040);
-        GlStateManager.popMatrix();
+        Ui.big(font, I18n.format("maniak.banner.generators", bannerDone, bannerTotal), w / 2, y + 7, 2, 0xFFD040);
         center(font, I18n.format(bannerDone >= bannerTotal ? "maniak.banner.computers" : "maniak.banner.left",
                 bannerTotal - bannerDone), w / 2, y + 28, 0xFFFFFF);
     }
@@ -93,10 +101,11 @@ public class Hud {
     /** Wins and coins in the top right corner. */
     private static void counter(FontRenderer font, PacketState s, int w) {
         String wins = I18n.format("maniak.hud.wins", s.myWins), coins = I18n.format("maniak.hud.coins", s.balance);
-        int width = Math.max(font.getStringWidth(wins), font.getStringWidth(coins)) + 10;
-        Gui.drawRect(w - width - 3, 3, w - 3, 27, 0x90000000);
-        font.drawStringWithShadow(wins, w - width + 2, 6, 0xFFD700);
-        font.drawStringWithShadow(coins, w - width + 2, 16, 0x55FFFF);
+        int width = Math.max(font.getStringWidth(wins), font.getStringWidth(coins)) + 14;
+        Ui.row(w - width - 3, 3, width, 13, 0x4A3A10);
+        Ui.row(w - width - 3, 17, width, 13, 0x0E3A48);
+        font.drawStringWithShadow(wins, w - width + 3, 6, 0xFFD700);
+        font.drawStringWithShadow(coins, w - width + 3, 20, 0x66FFFF);
     }
 
     private static void topBar(FontRenderer font, PacketState s, int screen) {
@@ -105,16 +114,18 @@ public class Hud {
         int done = gens ? s.genDone : s.pcDone;
         if (total == 0) return;
         int width = 200, x = screen / 2 - width / 2, y = 14;
+        Ui.frame(x, 2, width, 24);
         center(font, I18n.format(gens ? "maniak.hud.generators" : "maniak.hud.computers", done, total),
-                screen / 2, 3, done == total ? 0x55FF55 : 0xFFFFFF);
-        Gui.drawRect(x - 1, y - 1, x + width + 1, y + 11, 0xC0000000);
+                screen / 2, 3, done == total ? 0x66FF77 : 0xFFFFFF);
         for (int i = 0; i < total; i++) {
             int a = x + i * width / total;
             int b = x + (i + 1) * width / total - 1;
-            Gui.drawRect(a, y, b, y + 10, i < done ? (gens ? 0xFFFFB000 : 0xFF33CC55) : 0xFF444444);
+            int color = i < done ? (gens ? 0xFFFFA800 : 0xFF2CC050) : 0xFF3A3C48;
+            if (i < done) Ui.glow((a + b) / 2, y + 5, Math.min(24, b - a), color & 0xFFFFFF, 0.35F);
+            Ui.tile(a, y, b - a, 11, color);
             if (!gens) {
                 String label = I18n.format("maniak.hud.pc", i + 1);
-                if (font.getStringWidth(label) < b - a) center(font, label, (a + b) / 2, y + 1, 0xFFFFFF);
+                if (font.getStringWidth(label) < b - a) center(font, label, (a + b) / 2, y + 2, 0xFFFFFF);
             }
         }
     }
@@ -138,8 +149,9 @@ public class Hud {
         String label = leaving ? oldTask : task;
         int width = Math.max(font.getStringWidth(label), font.getStringWidth(I18n.format("maniak.task.title"))) + 12;
         int x = (int) ((width + 8) * (shown - 1)) + 4;
-        Gui.drawRect(x, 40, x + width, 66, 0xC0101010);
-        Gui.drawRect(x, 40, x + 2, 66, 0xFFFFB000);
+        Ui.row(x, 40, width, 27, 0x1C1D26);
+        Gui.drawRect(x + 1, 41, x + 3, 66, 0xFFFFB000);
+        Ui.stripes(x + 1, 66, width - 2, 2);
         font.drawStringWithShadow(I18n.format("maniak.task.title"), x + 6, 43, 0xFFB000);
         font.drawStringWithShadow(label, x + 6, 54, 0xFFFFFF);
     }
@@ -157,53 +169,80 @@ public class Hud {
 
     private static void vitals(FontRenderer font, PacketState s, int w, int h) {
         int x = w / 2 - 91, y = h - 42;
-        Gui.drawRect(x - 3, y - 4, x + 80, y + 11, 0x90000000);
-        font.drawStringWithShadow(I18n.format("maniak.hud.downs", s.downs), x, y - 14, s.downs > 0 ? 0xFFFFFF : 0xFF5555);
+        Ui.row(x - 5, y - 5, 88, 18, s.lives <= 1 ? 0x4A1014 : 0x1C1D26);
+        font.drawStringWithShadow(I18n.format("maniak.hud.downs", s.downs), x, y - 16, s.downs > 0 ? 0xFFFFFF : 0xFF5555);
+        // the last heart beats
+        float beat = s.lives <= 1 ? 1 + 0.15F * (float) Math.abs(Math.sin(Minecraft.getSystemTime() / 220D)) : 1;
         for (int i = 0; i < ManiakConfig.lives; i++) {
+            if (i < s.lives) Ui.glow(x + i * 16 + 7, y + 4, 11, 0xFF2030, 0.4F * beat);
             GlStateManager.pushMatrix();
-            GlStateManager.translate(x + i * 16, y - 2, 0);
-            GlStateManager.scale(1.5, 1.5, 1);
-            heart(0, 0, i < s.lives);
+            GlStateManager.translate(x + i * 16 + 7, y + 4, 0);
+            GlStateManager.scale(1.5 * beat, 1.5 * beat, 1);
+            heart(-4, -4, i < s.lives);
             GlStateManager.popMatrix();
         }
         int sx = w / 2 + 11;
-        Gui.drawRect(sx - 1, y + 1, sx + 81, y + 7, 0xC0000000);
-        Gui.drawRect(sx, y + 2, sx + s.stamina * 80 / 100, y + 6, s.exhausted ? 0xFF888888 : 0xFF38C8FF);
+        Ui.bar(sx, y + 1, 80, 6, s.stamina / 100F, s.exhausted ? 0x808088 : 0x28B0F0);
         if (s.downSeconds > 0) {
-            center(font, I18n.format("maniak.hud.downed", s.downSeconds), w / 2, h / 2 - 30, 0xFF5555);
+            Ui.glow(w / 2, h / 2 - 26, 90, 0xC01010, 0.5F);
+            center(font, I18n.format("maniak.hud.downed", s.downSeconds), w / 2, h / 2 - 30, 0xFF6666);
         }
     }
 
-    /** Home-made "windows" style progress window. */
+    /** Fuel of the saw: empty while it reloads. */
+    private void saw(FontRenderer font, int w, int h, float partial) {
+        Minecraft mc = Minecraft.getMinecraft();
+        float left = mc.player.getCooldownTracker().getCooldown(ManiakMod.chainsaw, partial);
+        if (left > 0) {
+            sawReloading = true;
+        } else if (sawReloading) {
+            sawReloading = false;
+            mc.player.playSound(SoundEvents.BLOCK_NOTE_PLING, 1F, 1.6F);
+        }
+        net.minecraft.item.Item held = mc.player.getHeldItemMainhand().getItem();
+        boolean trap = held instanceof ItemTrap;
+        if (!trap && held != ManiakMod.chainsaw || mc.currentScreen != null) return;
+        if (trap) left = mc.player.getCooldownTracker().getCooldown(held, partial);
+        int x = w / 2 - 60, y = h - 66;
+        Ui.frame(x, y, 120, 18);
+        center(font, I18n.format("maniak.hud." + (trap ? "trap" : "saw") + (left > 0 ? ".reload" : ".ready"), (int) ((1 - left) * 100)),
+                w / 2, y, left > 0 ? 0xFFB040 : 0x66FF77);
+        Ui.bar(x + 4, y + 11, 112, 5, 1 - left, left > 0 ? 0xE06010 : 0x30C050);
+    }
+
+    /** Home-made progress window. */
     private static void workWindow(FontRenderer font, int w, int h) {
-        int x = w / 2 - 70, y = h / 2 + 22;
+        int x = w / 2 - 70, y = h / 2 + 26;
         boolean pc = ClientProxy.workComputer;
-        Gui.drawRect(x, y, x + 140, y + 34, 0xF0D4D0C8);
-        Gui.drawRect(x + 1, y + 1, x + 139, y + 12, pc ? 0xFF0A50C8 : 0xFF8A5A00);
-        Gui.drawRect(x + 129, y + 2, x + 137, y + 11, 0xFFD04030);
-        font.drawString(I18n.format(pc ? "maniak.hud.hacking" : "maniak.hud.repairing",
-                (int) (ClientProxy.work * 100)), x + 4, y + 3, 0xFFFFFF);
-        Gui.drawRect(x + 6, y + 18, x + 134, y + 28, 0xFF404040);
-        Gui.drawRect(x + 7, y + 19, x + 7 + (int) (126 * ClientProxy.work), y + 27, pc ? 0xFF33CC55 : 0xFFFFB000);
+        Ui.window(font, x, y, 140, 30, pc ? Ui.BLUE : Ui.ORANGE, I18n.format(
+                pc ? "maniak.hud.hacking" : "maniak.hud.repairing", (int) (ClientProxy.work * 100)));
+        Ui.bar(x + 6, y + 20, 128, 8, ClientProxy.work, pc ? 0x2CC050 : 0xF0A010);
     }
 
     private static void tab(FontRenderer font, PacketState s, int screen) {
         String[] titles = {"Maniak", "Survivor", "Winners", "maniak.tab.other"};
         int[] colors = {0x7A0000, 0x2E9E3A, 0x2A55CC, 0x666666};
-        int width = 170, x = screen / 2 - width / 2, y = 32;
+        int width = 170, x = screen / 2 - width / 2, y = 38;
+        int total = 0;
+        for (int team = 0; team < 4; team++) {
+            int n = 0;
+            for (PacketState.Entry p : s.players) if (p.team == team) n++;
+            if (n > 0) total += 19 + n * 13;
+        }
+        if (total == 0) return;
+        Ui.frame(x, y - 2, width, total);
         for (int team = 0; team < 4; team++) {
             boolean any = false;
             for (PacketState.Entry p : s.players) any |= p.team == team;
             if (!any) continue;
-            Gui.drawRect(x, y, x + width, y + 12, 0xE0000000);
-            center(font, team == 3 ? I18n.format(titles[team]) : titles[team], x + width / 2, y + 2, 0xFFFFFF);
-            y += 13;
+            Ui.header(font, x, y - 2, width, colors[team], team == 3 ? I18n.format(titles[team]) : titles[team]);
+            y += 17;
             for (PacketState.Entry p : s.players) {
                 if (p.team != team) continue;
                 int color = p.dead ? (colors[team] >> 1) & 0x7F7F7F : colors[team];
-                Gui.drawRect(x, y, x + width, y + 12, 0xFF000000 | color);
+                Ui.row(x, y, width, 12, color);
                 String name = p.dead ? "\u2620 \u00a7m" + p.name : p.downed ? "\u26a0 " + p.name : p.name;
-                font.drawStringWithShadow(name, x + 4, y + 2, p.dead ? 0xAAAAAA : 0xFFFFFF);
+                font.drawStringWithShadow(name, x + 6, y + 2, p.dead ? 0xAAAAAA : 0xFFFFFF);
                 if (team == 1) {
                     String downs = "\u25bc" + p.downs;
                     font.drawStringWithShadow(downs, x + width - 12 * ManiakConfig.lives - 4 - font.getStringWidth(downs),
@@ -214,7 +253,7 @@ public class Hud {
                 }
                 y += 13;
             }
-            y += 3;
+            y += 2;
         }
     }
 

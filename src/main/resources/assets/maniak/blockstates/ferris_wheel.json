@@ -1,15 +1,27 @@
 {
  "variants": {
-  "active=false,along_x=false": {
+  "active=false,along_x=false,positive=false": {
    "model": "maniak:ferris_wheel"
   },
-  "active=false,along_x=true": {
+  "active=false,along_x=false,positive=true": {
    "model": "maniak:ferris_wheel"
   },
-  "active=true,along_x=false": {
+  "active=false,along_x=true,positive=false": {
    "model": "maniak:ferris_wheel"
   },
-  "active=true,along_x=true": {
+  "active=false,along_x=true,positive=true": {
+   "model": "maniak:ferris_wheel"
+  },
+  "active=true,along_x=false,positive=false": {
+   "model": "maniak:ferris_wheel"
+  },
+  "active=true,along_x=false,positive=true": {
+   "model": "maniak:ferris_wheel"
+  },
+  "active=true,along_x=true,positive=false": {
+   "model": "maniak:ferris_wheel"
+  },
+  "active=true,along_x=true,positive=true": {
    "model": "maniak:ferris_wheel"
   }
  }

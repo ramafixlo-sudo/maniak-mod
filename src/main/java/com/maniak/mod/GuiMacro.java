@@ -62,13 +62,13 @@ public class GuiMacro extends GuiScreen {
             delay.setText(delays.get(scroll + row));
             fields.add(command);
             fields.add(delay);
-            buttonList.add(new GuiButton(100 + row, x + 320, y + 29 + row * 22, 20, 20, "x"));
+            buttonList.add(new Ui.Button(100 + row, x + 320, y + 29 + row * 22, 20, 20, "x"));
         }
-        buttonList.add(new GuiButton(0, x, y + 190, 40, 20, "+"));
-        buttonList.add(new GuiButton(1, x + 44, y + 190, 30, 20, "\u25b2"));
-        buttonList.add(new GuiButton(2, x + 76, y + 190, 30, 20, "\u25bc"));
-        buttonList.add(new GuiButton(3, x + 130, y + 190, 100, 20, I18n.format("maniak.macro.save")));
-        buttonList.add(new GuiButton(4, x + 240, y + 190, 100, 20, I18n.format("maniak.macro.run")));
+        buttonList.add(new Ui.Button(0, x, y + 190, 40, 20, "+"));
+        buttonList.add(new Ui.Button(1, x + 44, y + 190, 30, 20, "\u25b2"));
+        buttonList.add(new Ui.Button(2, x + 76, y + 190, 30, 20, "\u25bc"));
+        buttonList.add(new Ui.Button(3, x + 130, y + 190, 100, 20, I18n.format("maniak.macro.save")));
+        buttonList.add(new Ui.Button(4, x + 240, y + 190, 100, 20, I18n.format("maniak.macro.run")));
     }
 
     private void read() {
@@ -131,11 +131,10 @@ public class GuiMacro extends GuiScreen {
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partial) {
-        drawDefaultBackground();
+        Ui.dim(width, height);
         int x = width / 2 - 170, y = height / 2 - 100;
-        drawRect(x - 8, y - 4, x + 348, y + 216, 0xF0101014);
-        drawRect(x - 8, y - 4, x + 348, y + 14, 0xFFB86A10);
-        fontRenderer.drawStringWithShadow(I18n.format("maniak.macro.title", commands.size()), x, y + 1, 0xFFFFFF);
+        Ui.window(fontRenderer, x - 8, y - 4, 356, 220, Ui.ORANGE, I18n.format("maniak.macro.title", commands.size()));
+        Ui.inset(x - 4, y + 27, 348, ROWS * 22 + 4);
         fontRenderer.drawStringWithShadow(I18n.format("maniak.macro.command"), x + 24, y + 19, 0x999999);
         fontRenderer.drawStringWithShadow(I18n.format("maniak.macro.delay"), x + 280, y + 19, 0x999999);
         for (int row = 0; row < fields.size() / 2; row++) {

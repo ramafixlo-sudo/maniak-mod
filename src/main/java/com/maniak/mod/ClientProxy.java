@@ -48,6 +48,7 @@ public class ClientProxy extends CommonProxy {
     private final KeyBinding wardrobeKey = new KeyBinding("key.maniak.wardrobe", Keyboard.KEY_G, "Maniak");
     private final KeyBinding crawlKey = new KeyBinding("key.maniak.crawl", Keyboard.KEY_Z, "Maniak");
     private final KeyBinding lobbyKey = new KeyBinding("key.maniak.lobby", Keyboard.KEY_L, "Maniak");
+    private static final KeyBinding skinKey = new KeyBinding("maniak.key.skin", Keyboard.KEY_J, "Maniak");
     private final KeyBinding attackKey = new KeyBinding("key.maniak.attack", Keyboard.KEY_R, "Maniak");
 
     /** Own player model, used when another mod would hide our poses or cosmetics. */
@@ -83,6 +84,7 @@ public class ClientProxy extends CommonProxy {
             }
         });
         RenderingRegistry.registerEntityRenderingHandler(EntityCoaster.class, RenderRides.Cart::new);
+        RenderingRegistry.registerEntityRenderingHandler(EntityHeli.class, RenderRides.Heli::new);
         RenderingRegistry.registerEntityRenderingHandler(EntityRide.class, manager -> new Render<EntityRide>(manager) {
             @Override
             public void doRender(EntityRide e, double x, double y, double z, float yaw, float partial) {
@@ -103,8 +105,10 @@ public class ClientProxy extends CommonProxy {
         ClientRegistry.registerKeyBinding(crawlKey);
         ClientRegistry.registerKeyBinding(attackKey);
         ClientRegistry.registerKeyBinding(lobbyKey);
+        ClientRegistry.registerKeyBinding(skinKey);
         ClientRegistry.bindTileEntitySpecialRenderer(TileGate.class, new RenderGate());
         ClientRegistry.bindTileEntitySpecialRenderer(TileFerris.class, new RenderRides.Ferris());
+        ClientRegistry.bindTileEntitySpecialRenderer(TileMonitor.class, new RenderRides.Monitor());
         for (RenderPlayer render : Minecraft.getMinecraft().getRenderManager().getSkinMap().values()) {
             render.addLayer(new LayerAccessories(render, render.getMainModel()));
         }
@@ -133,8 +137,13 @@ public class ClientProxy extends CommonProxy {
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.player == null || mc.player.isCreative() || mc.player.isSpectator()
                 || !(e.getGui() instanceof net.minecraft.client.gui.inventory.GuiInventory)) return;
-        PacketState.Entry me = state.entry(mc.player.getName());
-        if (me != null && me.team <= 1) e.setGui(new GuiSlimInventory(mc.player));
+        e.setGui(new GuiSlimInventory(mc.player));
+    }
+
+    /** The creative windows have see-through textures of our own; make sure they blend. */
+    @SubscribeEvent
+    public void blend(net.minecraftforge.client.event.GuiScreenEvent.BackgroundDrawnEvent e) {
+        if (e.getGui() instanceof net.minecraft.client.gui.inventory.GuiContainerCreative) GlStateManager.enableBlend();
     }
 
     @Override
@@ -145,7 +154,13 @@ public class ClientProxy extends CommonProxy {
 
     @Override
     public Object gui(int id, EntityPlayer player, net.minecraft.entity.Entity target) {
+        if (id != GuiHandler.BOT) return new GuiStash(player, id == GuiHandler.LOOT ? "maniak.loot.title" : "maniak.kit.title");
         return target instanceof EntityBot ? new GuiBot(player, (EntityBot) target) : null;
+    }
+
+    @Override
+    public void openRadio() {
+        Minecraft.getMinecraft().displayGuiScreen(new GuiRadio());
     }
 
     @Override
@@ -266,10 +281,16 @@ public class ClientProxy extends CommonProxy {
         if (shopKey.isPressed()) mc.displayGuiScreen(new ShopScreens.Store());
         if (wardrobeKey.isPressed()) mc.displayGuiScreen(new ShopScreens.Wardrobe());
         if (lobbyKey.isPressed()) ManiakMod.net.sendToServer(new PacketAction(PacketAction.LOBBY, 0));
+        if (skinKey.isPressed()) ManiakMod.net.sendToServer(new PacketAction(PacketAction.SKIN, 0));
+        if (attackKey.isPressed() && mc.player != null && mc.player.isSpectator()) {
+            ManiakMod.net.sendToServer(new PacketAction(PacketAction.SPECTATE, 0));
+        }
         if (crawlKey.isPressed()) ManiakMod.net.sendToServer(new PacketAction(PacketAction.CRAWL, 0));
         if (attackKey.isPressed() && mc.player != null) {
             PacketState.Entry me = state.entry(mc.player.getName());
             if (me != null && (me.capture == Capture.SACK || me.capture == Capture.HOOK)) {
+                ManiakMod.net.sendToServer(new PacketAction(PacketAction.ESCAPE, 0));
+            } else if (me != null && me.team == 1 && state.frozen) {
                 ManiakMod.net.sendToServer(new PacketAction(PacketAction.ESCAPE, 0));
             } else if (me != null && me.team == 0) {
                 mc.player.swingArm(EnumHand.MAIN_HAND);
@@ -338,7 +359,10 @@ public class ClientProxy extends CommonProxy {
         boolean hooked = entry != null && entry.capture == Capture.HOOK;
         float depth = WorldFx.depth(p.getEntityId());
         // standing and dressed players stay with Emoticons and its animations
-        if (!prone && !hooked && depth <= 0) return;
+        ModelCollector.playerSkin = entry != null ? entry.skin : -1;
+        // a maniac with the saw needs both arms on it, which only our own body can do
+        boolean sawing = entry != null && entry.team == 0 && !morphed && !p.isSpectator() && LayerChainsaw.holds(p);
+        if (!prone && !hooked && !sawing && depth <= 0) return;
 
         GlStateManager.pushMatrix();
         GlStateManager.translate(0, -depth - (hooked ? SackFx.sinking(p) : 0), 0);
@@ -363,7 +387,7 @@ public class ClientProxy extends CommonProxy {
         PacketState.Entry entry = state.entry(p.getName());
         // Emoticons has just drawn this player in its own way: dress its skeleton
         if (e.isCanceled() && entry != null && !entry.downed && !entry.crawl && entry.capture != Capture.SACK
-                && entry.capture != Capture.HOOK && Loader.isModLoaded("emoticons")
+                && entry.capture != Capture.HOOK && !(entry.team == 0 && LayerChainsaw.holds(p)) && Loader.isModLoaded("emoticons")
                 && !(p.getRidingEntity() instanceof EntitySeat)) {
             EmoticonsCosmetics.render(p, entry, e.getX(), e.getY(), e.getZ(), e.getPartialRenderTick());
         }
@@ -371,10 +395,13 @@ public class ClientProxy extends CommonProxy {
             GlStateManager.popMatrix();
             pushed = false;
         }
+        // a morph mod draws inside this event, so it is done with the skin by now
+        if (e.isCanceled()) ModelCollector.playerSkin = -1;
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void renderPost(RenderPlayerEvent.Post e) {
+        ModelCollector.playerSkin = -1;
         if (pushed) {
             GlStateManager.popMatrix();
             pushed = false;

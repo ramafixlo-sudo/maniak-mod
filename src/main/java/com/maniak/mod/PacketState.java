@@ -16,6 +16,7 @@ public class PacketState implements IMessage {
         public int team, lives, downs;
         public int[] worn = new int[Cosmetics.SLOTS];
         public boolean dead, downed, crawl, morphed;
+        public int skin;
         public int capture; // Capture.FREE, SACK, HOOK or CARRIER
     }
 
@@ -24,6 +25,7 @@ public class PacketState implements IMessage {
     public long[] owned = new long[2];
     public int hookSeconds;
     public int balance, downs, myWins;
+    public int code = -1, heliPhase, heliSeconds;
     public int[] upgrades = new int[3];
     public boolean computer, playing, exhausted, frozen, tasks;
     public List<Entry> players = new ArrayList<Entry>();
@@ -49,6 +51,9 @@ public class PacketState implements IMessage {
         buf.writeLong(owned[1]);
         buf.writeInt(hookSeconds);
         buf.writeInt(balance);
+        buf.writeInt(code);
+        buf.writeInt(heliPhase);
+        buf.writeInt(heliSeconds);
         buf.writeInt(myWins);
         buf.writeInt(downs);
         for (int u : upgrades) buf.writeInt(u);
@@ -61,6 +66,7 @@ public class PacketState implements IMessage {
         for (Entry e : players) {
             ByteBufUtils.writeUTF8String(buf, e.name);
             buf.writeInt(e.team);
+            buf.writeByte(e.skin);
             buf.writeInt(e.lives);
             buf.writeInt(e.downs);
             for (int id : e.worn) buf.writeInt(id);
@@ -88,6 +94,9 @@ public class PacketState implements IMessage {
         owned[1] = buf.readLong();
         hookSeconds = buf.readInt();
         balance = buf.readInt();
+        code = buf.readInt();
+        heliPhase = buf.readInt();
+        heliSeconds = buf.readInt();
         myWins = buf.readInt();
         downs = buf.readInt();
         for (int i = 0; i < upgrades.length; i++) upgrades[i] = buf.readInt();
@@ -100,6 +109,7 @@ public class PacketState implements IMessage {
             Entry e = new Entry();
             e.name = ByteBufUtils.readUTF8String(buf);
             e.team = buf.readInt();
+            e.skin = buf.readByte();
             e.lives = buf.readInt();
             e.downs = buf.readInt();
             for (int slot = 0; slot < e.worn.length; slot++) e.worn[slot] = buf.readInt();

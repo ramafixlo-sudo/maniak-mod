@@ -2,40 +2,15 @@ package com.maniak.mod;
 
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.ModelBase;
-import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
-import net.minecraft.util.ResourceLocation;
 
-/** Frame and two hinged doors that swing open smoothly. */
+import static com.maniak.mod.RenderRides.beam;
+import static com.maniak.mod.RenderRides.box;
+
+/** The escape gate: heavy posts with hazard paint and two see-through barred doors that swing open. */
 public class RenderGate extends TileEntitySpecialRenderer<TileGate> {
-    private static final ResourceLocation TEXTURE = new ResourceLocation(ManiakMod.ID, "textures/models/gate.png");
     private static final float SWING_MS = 3000F;
-
-    private final ModelBase model = new ModelBase() {
-    };
-    private final ModelRenderer frame = part(), left = part(), right = part();
-
-    private ModelRenderer part() {
-        ModelRenderer p = new ModelRenderer(model, 0, 0);
-        p.setTextureSize(128, 128);
-        return p;
-    }
-
-    public RenderGate() {
-        // units are 1/16 block, origin is the middle of the floor, +y is up
-        frame.addBox(-46, 0, -4, 6, 86, 8);
-        frame.addBox(40, 0, -4, 6, 86, 8);
-        frame.addBox(-46, 80, -5, 92, 8, 10);
-        // doors, origin at their hinges
-        left.addBox(0, 0, -2, 40, 80, 4);
-        for (int y = 8; y <= 68; y += 20) left.addBox(2, y, -3, 36, 4, 6);
-        left.addBox(33, 34, -4, 3, 12, 8);
-        right.addBox(-40, 0, -2, 40, 80, 4);
-        for (int y = 8; y <= 68; y += 20) right.addBox(-38, y, -3, 36, 4, 6);
-        right.addBox(-36, 34, -4, 3, 12, 8);
-    }
 
     @Override
     public void render(TileGate tile, double x, double y, double z, float partial, int destroy, float alpha) {
@@ -55,24 +30,57 @@ public class RenderGate extends TileEntitySpecialRenderer<TileGate> {
         t = t * t * (3 - 2 * t);
         float swing = (open ? t : 1 - t) * 105F;
 
-        bindTexture(TEXTURE);
         GlStateManager.pushMatrix();
         GlStateManager.translate(x + 0.5, y, z + 0.5);
         if (!state.getValue(BlockGate.XAXIS)) GlStateManager.rotate(90, 0, 1, 0);
-        GlStateManager.disableCull();
-        GlStateManager.color(1, 1, 1, 1);
-        frame.render(0.0625F);
-        door(left, -2.5F, swing);
-        door(right, 2.5F, -swing);
-        GlStateManager.enableCull();
+        RenderRides.begin();
+        for (int s = -1; s <= 1; s += 2) {
+            box(s * 2.66 - 0.2, 0, -0.24, s * 2.66 + 0.2, 5.1, 0.24, 0x50545E, 1);
+            box(s * 2.66 - 0.3, 0, -0.34, s * 2.66 + 0.3, 0.3, 0.34, 0x30333A, 1);
+            box(s * 2.66 - 0.26, 5.1, -0.3, s * 2.66 + 0.26, 5.3, 0.3, 0x30333A, 1);
+            for (int i = 0; i < 8; i++) {
+                box(s * 2.66 - 0.215, 0.35 + i * 0.3, -0.255, s * 2.66 + 0.215, 0.65 + i * 0.3, 0.255,
+                        i % 2 == 0 ? 0xE8B818 : 0x18181C, 1);
+            }
+        }
+        box(-2.9, 5.0, -0.18, 2.9, 5.45, 0.18, 0x3C404A, 1);
+        for (int i = 0; i < 14; i++) {
+            beam(-2.7 + i * 0.39, 5.04, 0.19, -2.45 + i * 0.39, 5.4, 0.19, 0.035, 0xE8B818, 1);
+            beam(-2.7 + i * 0.39, 5.04, -0.19, -2.45 + i * 0.39, 5.4, -0.19, 0.035, 0xE8B818, 1);
+        }
+        int lamp = open ? 0x30FF50 : 0xFF2828;
+        for (int s = -1; s <= 1; s += 2) {
+            box(s * 1.2 - 0.14, 5.45, -0.14, s * 1.2 + 0.14, 5.68, 0.14, lamp, 1);
+            box(s * 1.2 - 0.18, 5.68, -0.18, s * 1.2 + 0.18, 5.74, 0.18, 0x20222A, 1);
+        }
+        RenderRides.end();
+        door(1, swing);
+        door(-1, swing);
         GlStateManager.popMatrix();
     }
 
-    private void door(ModelRenderer door, float hinge, float angle) {
+    /** side 1 hangs on the right post, -1 on the left; lengths run towards the middle. */
+    private void door(int side, float swing) {
         GlStateManager.pushMatrix();
-        GlStateManager.translate(hinge, 0, 0);
-        GlStateManager.rotate(angle, 0, 1, 0);
-        door.render(0.0625F);
+        GlStateManager.translate(side * 2.46, 0, 0);
+        GlStateManager.rotate(side * swing, 0, 1, 0);
+        RenderRides.begin();
+        double dir = -side;
+        for (double h : new double[]{0.15, 1.6, 3.2, 4.75}) {
+            beam(0, h, 0, dir * 2.44, h, 0, 0.075, 0x6A707C, 1);
+        }
+        for (int i = 0; i <= 8; i++) {
+            double bx = dir * (0.05 + i * 0.295);
+            beam(bx, 0.1, 0, bx, 4.8, 0, i % 8 == 0 ? 0.08 : 0.04, 0x9AA0AC, 1);
+            beam(bx, 4.8, 0, bx, 4.98, 0, 0.025, 0xC8CCD4, 1); // spike
+        }
+        beam(0, 0.15, 0, dir * 2.44, 1.6, 0, 0.035, 0x7A808C, 1);
+        beam(0, 1.6, 0, dir * 2.44, 0.15, 0, 0.035, 0x7A808C, 1);
+        beam(0, 3.2, 0, dir * 2.44, 4.75, 0, 0.035, 0x7A808C, 1);
+        beam(0, 4.75, 0, dir * 2.44, 3.2, 0, 0.035, 0x7A808C, 1);
+        for (double h : new double[]{0.7, 4.2}) box(-0.09, h - 0.14, -0.09, 0.09, h + 0.14, 0.09, 0x282A30, 1);
+        box(dir * 2.3 - 0.12, 2.2, -0.11, dir * 2.3 + 0.12, 2.6, 0.11, 0xC89820, 1);
+        RenderRides.end();
         GlStateManager.popMatrix();
     }
 }

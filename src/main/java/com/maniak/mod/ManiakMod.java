@@ -20,7 +20,7 @@ import net.minecraftforge.fml.common.registry.EntityEntry;
 import net.minecraftforge.fml.common.registry.EntityEntryBuilder;
 import net.minecraftforge.fml.relauncher.Side;
 
-@Mod(modid = ManiakMod.ID, name = "Maniak", version = "11.0")
+@Mod(modid = ManiakMod.ID, name = "Maniak", version = "12.0")
 @Mod.EventBusSubscriber(modid = ManiakMod.ID)
 public class ManiakMod {
     public static final String ID = "maniak";
@@ -60,6 +60,12 @@ public class ManiakMod {
     public static final Block macro = named(new BlockMacro(), "macro_block");
     public static final Item keycard = named(new ItemBoost(), "keycard");
 
+    public static final Block step = named(new BlockStep(), "ferris_step");
+    public static final Block neutralSpawn = named(new BlockSpot(BlockSpot.Kind.NEUTRAL), "neutral_spawn");
+    public static final Block helipad = named(new BlockSpot(BlockSpot.Kind.HELIPAD), "helipad");
+    public static final Block radio = named(new BlockSpot(BlockSpot.Kind.RADIO), "radio");
+    public static final Block monitor = named(new BlockMonitor(), "monitor");
+
     public static final Item sack = named(new ItemBoost(), "sack");
     public static final Item chainsaw = use(ItemUse.Kind.CHAINSAW);
     public static final Item pepper = use(ItemUse.Kind.PEPPER);
@@ -82,13 +88,27 @@ public class ManiakMod {
     public static final Item wrench = named(new ItemBoost(), "wrench");
     public static final Item reaper = use(ItemUse.Kind.REAPER);
 
+    public static final BlockTrap bearTrapBlock = trap(BlockTrap.Kind.BEAR), netTrapBlock = trap(BlockTrap.Kind.NET),
+            gasTrapBlock = trap(BlockTrap.Kind.GAS), alarmTrapBlock = trap(BlockTrap.Kind.ALARM);
+    public static final Item bearTrap = named(new ItemTrap(bearTrapBlock), "bear_trap");
+    public static final Item netTrap = named(new ItemTrap(netTrapBlock), "net_trap");
+    public static final Item gasTrap = named(new ItemTrap(gasTrapBlock), "gas_trap");
+    public static final Item alarmTrap = named(new ItemTrap(alarmTrapBlock), "alarm_trap");
+
+    private static BlockTrap trap(BlockTrap.Kind kind) {
+        BlockTrap b = new BlockTrap(kind);
+        named(b, kind.name().toLowerCase(java.util.Locale.ROOT) + "_trap");
+        return b;
+    }
+
     static Block[] itemBlocks() {
-        return new Block[]{generator, computer, locker, lootSpawn, maniacSpawn, vent, ventHidden, wardrobe, hook, playerSpawn, ferris, coasterRail, reader, macro};
+        return new Block[]{generator, computer, locker, lootSpawn, maniacSpawn, vent, ventHidden, wardrobe, hook, playerSpawn, ferris, coasterRail, reader, macro, neutralSpawn, helipad, radio, monitor};
     }
 
     static Item[] plainItems() {
         return new Item[]{gatePlacer, panel, stunner, toolbox, hackchip, canister, bandage, medkit, cross,
-                phase, scream, horns, mask, backpack, headlamp, cleaver, reaper, wrench, sack, chainsaw, pepper, keycard};
+                phase, scream, horns, mask, backpack, headlamp, cleaver, reaper, wrench, sack, chainsaw, pepper, keycard,
+                bearTrap, netTrap, gasTrap, alarmTrap};
     }
 
     private static Item use(ItemUse.Kind kind) {
@@ -114,6 +134,7 @@ public class ManiakMod {
         NetworkRegistry.INSTANCE.registerGuiHandler(this, new GuiHandler());
         GameRegistry.registerTileEntity(TileFerris.class, new ResourceLocation(ID, "ferris"));
         GameRegistry.registerTileEntity(TileMacro.class, new ResourceLocation(ID, "macro"));
+        GameRegistry.registerTileEntity(TileMonitor.class, new ResourceLocation(ID, "monitor"));
         GameRegistry.registerTileEntity(TileGate.class, new ResourceLocation(ID, "gate"));
         proxy.preInit();
     }
@@ -136,6 +157,8 @@ public class ManiakMod {
     public static void blocks(RegistryEvent.Register<Block> e) {
         e.getRegistry().registerAll(itemBlocks());
         e.getRegistry().register(gate);
+        e.getRegistry().register(step);
+        e.getRegistry().registerAll(bearTrapBlock, netTrapBlock, gasTrapBlock, alarmTrapBlock);
     }
 
     @SubscribeEvent
@@ -184,6 +207,12 @@ public class ManiakMod {
                 .id(new ResourceLocation(ID, "coaster"), 5)
                 .name(ID + ".coaster")
                 .tracker(96, 1, false)
+                .build());
+        e.getRegistry().register(EntityEntryBuilder.create()
+                .entity(EntityHeli.class)
+                .id(new ResourceLocation(ID, "heli"), 6)
+                .name(ID + ".heli")
+                .tracker(160, 10, false)
                 .build());
     }
 }

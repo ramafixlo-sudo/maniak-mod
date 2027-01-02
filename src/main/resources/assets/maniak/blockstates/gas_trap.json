@@ -1,0 +1,10 @@
+{
+ "variants": {
+  "sprung=false": {
+   "model": "maniak:gas_trap"
+  },
+  "sprung=true": {
+   "model": "maniak:gas_trap_sprung"
+  }
+ }
+}

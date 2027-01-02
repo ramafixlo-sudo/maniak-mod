@@ -49,13 +49,18 @@ public class GuiSlimInventory extends GuiContainer {
         super.initGui();
         String[] labels = {"shop", "wardrobe", "lobby"};
         for (int i = 0; i < labels.length; i++) {
-            buttonList.add(new GuiButton(i, guiLeft + 90 + i * 61, guiTop + 134, 58, 20,
+            buttonList.add(new Ui.Button(i, guiLeft + 90 + i * 61, guiTop + 134, 58, 20,
                     I18n.format("maniak.inventory." + labels[i])));
+        }
+        PacketState.Entry me = ClientProxy.state.entry(mc.player.getName());
+        if (me != null && me.team == 0) {
+            buttonList.add(new Ui.Button(3, guiLeft, guiTop + 160, 86, 20, I18n.format("maniak.inventory.skin")));
         }
     }
 
     @Override
     protected void actionPerformed(GuiButton b) throws IOException {
+        if (b.id == 3) ManiakMod.net.sendToServer(new PacketAction(PacketAction.SKIN, 0));
         if (b.id == 0) mc.displayGuiScreen(new ShopScreens.Store());
         if (b.id == 1) mc.displayGuiScreen(new ShopScreens.Wardrobe());
         if (b.id == 2) ManiakMod.net.sendToServer(new PacketAction(PacketAction.LOBBY, 0));
@@ -73,7 +78,7 @@ public class GuiSlimInventory extends GuiContainer {
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partial) {
-        drawRect(0, 0, width, height, 0x60000000);
+        drawRect(0, 0, width, height, 0x70000000);
         super.drawScreen(mouseX, mouseY, partial);
         renderHoveredToolTip(mouseX, mouseY);
     }
@@ -81,18 +86,20 @@ public class GuiSlimInventory extends GuiContainer {
     @Override
     protected void drawGuiContainerBackgroundLayer(float partial, int mouseX, int mouseY) {
         int x = guiLeft, y = guiTop;
-        drawRect(x, y, x + 86, y + ySize, 0xB0000000);
-        drawRect(x + 90, y, x + xSize, y + 130, 0xB0000000);
-        drawRect(x, y, x + 86, y + 2, 0xFFB01818);
-        drawRect(x + 90, y, x + xSize, y + 2, 0xFFB01818);
+        // still see-through, as asked, but framed in metal
+        drawRect(x, y, x + 86, y + ySize, 0x90060608);
+        drawRect(x + 90, y, x + xSize, y + 130, 0x90060608);
+        Ui.header(fontRenderer, x, y - 14, 86, Ui.RED, "");
+        Ui.header(fontRenderer, x + 90, y - 14, xSize - 90, Ui.RED, I18n.format("maniak.inventory.title"));
+        Ui.stripes(x, y + ySize, 86, 3);
+        Ui.stripes(x + 90, y + 130, xSize - 90, 3);
+        Ui.glow(x + 43, y + 112, 40, 0xC02018, 0.5F);
         Hud.center(fontRenderer, mc.player.getName(), x + 43, y + 122, 0xFFFFFF);
         String money = I18n.format("maniak.hud.coins", ClientProxy.state.balance);
         fontRenderer.drawStringWithShadow(money, x + xSize - 8 - fontRenderer.getStringWidth(money), y + 9, 0x55FFFF);
-        fontRenderer.drawStringWithShadow(I18n.format("maniak.inventory.title"), x + 98, y + 9, 0xCCCCCC);
         for (int i = 9; i <= 45; i++) {
             Slot slot = inventorySlots.inventorySlots.get(i);
-            drawRect(x + slot.xPos - 1, y + slot.yPos - 1, x + slot.xPos + 17, y + slot.yPos + 17, 0xFF3A3A40);
-            drawRect(x + slot.xPos, y + slot.yPos, x + slot.xPos + 16, y + slot.yPos + 16, 0xE0101014);
+            Ui.slot(x + slot.xPos, y + slot.yPos);
         }
         PacketState.Entry me = ClientProxy.state.entry(mc.player.getName());
         if (me != null && me.team == 1) {

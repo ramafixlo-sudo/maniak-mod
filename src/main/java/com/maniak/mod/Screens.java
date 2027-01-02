@@ -18,13 +18,13 @@ public class Screens {
         @Override
         public void initGui() {
             for (int i = 0; i < LABELS.length; i++) {
-                GuiButton b = new GuiButton(i, width / 2 - 152 + (i % 2) * 154, height / 2 - 36 + (i / 2) * 22, 150, 20,
+                GuiButton b = new Ui.Button(i, width / 2 - 152 + (i % 2) * 154, height / 2 - 36 + (i / 2) * 22, 150, 20,
                         I18n.format("maniak.panel." + LABELS[i]));
                 b.enabled = mc.player.isCreative();
                 buttonList.add(b);
             }
-            buttonList.add(new GuiButton(30, width / 2 - 152, height / 2 + 56, 150, 20, I18n.format("maniak.wins.title")));
-            buttonList.add(new GuiButton(31, width / 2 + 2, height / 2 + 56, 150, 20, I18n.format("gui.done")));
+            buttonList.add(new Ui.Button(30, width / 2 - 152, height / 2 + 56, 150, 20, I18n.format("maniak.wins.title")));
+            buttonList.add(new Ui.Button(31, width / 2 + 2, height / 2 + 56, 150, 20, I18n.format("gui.done")));
         }
 
         @Override
@@ -36,15 +36,18 @@ public class Screens {
 
         @Override
         public void drawScreen(int mouseX, int mouseY, float partial) {
-            drawDefaultBackground();
+            Ui.dim(width, height);
             int x = width / 2 - 160, y = height / 2 - 86;
-            drawRect(x, y, x + 320, y + 168, 0xFF000000);
-            drawRect(x + 1, y + 1, x + 319, y + 167, 0xFFC6C6C6);
-            fontRenderer.drawString(I18n.format("maniak.panel.title"), x + 8, y + 8, 0x404040);
+            Ui.window(fontRenderer, x, y, 320, 168, Ui.RED, I18n.format("maniak.panel.title"));
             PacketState s = ClientProxy.state;
-            fontRenderer.drawString(I18n.format("maniak.hud.generators", s.genDone, s.genTotal), x + 8, y + 22, 0x404040);
-            fontRenderer.drawString(I18n.format("maniak.hud.computers", s.pcDone, s.pcTotal), x + 8, y + 34, 0x404040);
+            line(x + 8, y + 21, I18n.format("maniak.hud.generators", s.genDone, s.genTotal), s.genDone, s.genTotal, 0xFFB000);
+            line(x + 164, y + 21, I18n.format("maniak.hud.computers", s.pcDone, s.pcTotal), s.pcDone, s.pcTotal, 0x30C050);
             super.drawScreen(mouseX, mouseY, partial);
+        }
+
+        private void line(int x, int y, String label, int done, int total, int color) {
+            fontRenderer.drawStringWithShadow(label, x, y, 0xDDDDE8);
+            Ui.bar(x, y + 11, 148, 5, total == 0 ? 0 : done / (float) total, color);
         }
 
         @Override
@@ -57,18 +60,17 @@ public class Screens {
     public static class Wins extends GuiScreen {
         @Override
         public void drawScreen(int mouseX, int mouseY, float partial) {
-            drawDefaultBackground();
-            int x = width / 2 - 100, y = 30;
-            int rows = Math.max(1, Math.min(ClientProxy.state.wins.size(), (height - 80) / 16));
-            drawRect(x, y, x + 200, y + 26 + rows * 16, 0xF0101018);
-            drawRect(x, y, x + 200, y + 18, 0xFF2A55CC);
-            Hud.center(fontRenderer, I18n.format("maniak.wins.title"), width / 2, y + 5, 0xFFFFFF);
+            Ui.dim(width, height);
+            int x = width / 2 - 100, y = 34;
+            int rows = Math.max(1, Math.min(ClientProxy.state.wins.size(), (height - 84) / 16));
+            Ui.window(fontRenderer, x, y, 200, 26 + rows * 16, Ui.BLUE, I18n.format("maniak.wins.title"));
+            int[] medals = {0x9A7410, 0x6E7686, 0x7A4A28};
             for (int i = 0; i < Math.min(rows, ClientProxy.state.wins.size()); i++) {
                 String[] w = ClientProxy.state.wins.get(ClientProxy.state.wins.size() - 1 - i).split("\n");
                 int rowY = y + 22 + i * 16;
-                drawRect(x + 4, rowY, x + 196, rowY + 14, i % 2 == 0 ? 0x40FFFFFF : 0x20FFFFFF);
-                fontRenderer.drawStringWithShadow((i + 1) + ". " + w[0], x + 8, rowY + 3, i == 0 ? 0xFFD700 : 0xFFFFFF);
-                fontRenderer.drawStringWithShadow(w[1], x + 192 - fontRenderer.getStringWidth(w[1]), rowY + 3, 0x55FF55);
+                Ui.row(x + 4, rowY, 192, 15, i < 3 ? medals[i] : 0x2A2C38);
+                fontRenderer.drawStringWithShadow((i + 1) + ". " + w[0], x + 10, rowY + 4, 0xFFFFFF);
+                fontRenderer.drawStringWithShadow(w[1], x + 190 - fontRenderer.getStringWidth(w[1]), rowY + 4, 0x66FF77);
             }
         }
 

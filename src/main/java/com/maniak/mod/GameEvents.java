@@ -1,5 +1,6 @@
 package com.maniak.mod;
 
+import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -21,6 +22,7 @@ import net.minecraft.scoreboard.ScorePlayerTeam;
 import net.minecraft.scoreboard.Scoreboard;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.DamageSource;
+import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.SoundCategory;
 import net.minecraft.util.math.AxisAlignedBB;
@@ -70,7 +72,8 @@ public class GameEvents {
         double stamina = 100, revive;
         boolean exhausted, crawl;
         BlockPos game; // machine with an open minigame
-        long gameStarted, sawUntil;
+        long gameStarted, sawUntil, trapUntil, nextPry;
+        boolean sawing;
     }
 
     private static final Map<UUID, Temp> temps = new HashMap<UUID, Temp>();
@@ -164,6 +167,8 @@ public class GameEvents {
     // ---------------------------------------------------------------- setup
 
     public static void setup(MinecraftServer server) {
+        Round.cancel();
+        EntityHeli.remove(server);
         temps.clear();
         crawling.clear();
         Capture.clear();
@@ -304,6 +309,9 @@ public class GameEvents {
                 world.setBlockState(pos, state.withProperty(BlockRide.ACTIVE, on), 3);
             }
         }
+        for (BlockPos pos : new ArrayList<BlockPos>(data.rails)) {
+            if (world.isBlockLoaded(pos) && powered(world, pos)) EntityCoaster.supply(world, pos);
+        }
         for (BlockPos pos : new ArrayList<BlockPos>(data.gates)) {
             if (!world.isBlockLoaded(pos)) continue;
             IBlockState state = world.getBlockState(pos);
@@ -342,8 +350,13 @@ public class GameEvents {
                 reaperStrike(p, item);
                 return false;
             case CHAINSAW:
-                if (now(p) >= temp(p).frozenUntil && ability(p, item, ManiakConfig.chainsawCooldownSeconds)) {
+                if (!isManiac(p)) {
+                    message(p, "maniak.msg.maniaconly");
+                } else if (now(p) >= temp(p).frozenUntil && now(p) >= temp(p).sawUntil
+                        && !p.getCooldownTracker().hasCooldown(item)) {
                     temp(p).sawUntil = now(p) + 60;
+                    temp(p).sawing = true;
+                    p.world.playSound(null, p.getPosition(), SoundEvents.ENTITY_TNT_PRIMED, SoundCategory.HOSTILE, 1F, 0.6F);
                 }
                 return false;
             case PEPPER:
@@ -512,6 +525,11 @@ public class GameEvents {
         t.sawUntil = 0;
     }
 
+    private static void reloadSaw(EntityPlayerMP p) {
+        p.getCooldownTracker().setCooldown(ManiakMod.chainsaw, ManiakConfig.chainsawCooldownSeconds * 20);
+        p.world.playSound(null, p.getPosition(), SoundEvents.BLOCK_FIRE_EXTINGUISH, SoundCategory.HOSTILE, 0.6F, 0.6F);
+    }
+
     private static boolean ability(EntityPlayerMP p, Item item, int seconds) {
         if (!isManiac(p)) {
             message(p, "maniak.msg.maniaconly");
@@ -675,6 +693,73 @@ public class GameEvents {
         data.markDirty();
     }
 
+    // ---------------------------------------------------------------- traps
+
+    /** A survivor stepped into a trap. Returns false when the trap does not care about whoever it was. */
+    static boolean trapped(EntityLivingBase e, BlockTrap.Kind kind, BlockPos pos) {
+        if (!isPlaying(e) || isDowned(e) || e.isRiding() || ManiakData.global().rec(e.getUniqueID()).dead) return false;
+        Temp t = temp(e);
+        long now = now(e);
+        WorldServer world = (WorldServer) e.world;
+        switch (kind) {
+            case BEAR:
+                t.woundSafeUntil = 0;
+                wound(e);
+                freeze(e, 100);
+                t.trapUntil = now + 100;
+                e.addPotionEffect(new PotionEffect(MobEffects.SLOWNESS, 100, 6, false, false));
+                world.playSound(null, pos, SoundEvents.BLOCK_ANVIL_LAND, SoundCategory.HOSTILE, 0.8F, 1.6F);
+                break;
+            case NET:
+                e.addPotionEffect(new PotionEffect(MobEffects.SLOWNESS, 160, 3, false, false));
+                // a negative jump boost pins the feet to the floor
+                e.addPotionEffect(new PotionEffect(MobEffects.JUMP_BOOST, 160, 200, false, false));
+                t.stamina = 0;
+                t.exhausted = true;
+                world.playSound(null, pos, SoundEvents.ENTITY_LEASHKNOT_PLACE, SoundCategory.HOSTILE, 1.5F, 0.5F);
+                break;
+            case GAS:
+                for (EntityLivingBase near : world.getEntitiesWithinAABB(EntityLivingBase.class, new AxisAlignedBB(pos).grow(3))) {
+                    if (!isPlaying(near)) continue;
+                    near.addPotionEffect(new PotionEffect(MobEffects.BLINDNESS, 100, 0, false, false));
+                    near.addPotionEffect(new PotionEffect(MobEffects.NAUSEA, 200, 0, false, false));
+                    near.addPotionEffect(new PotionEffect(MobEffects.SLOWNESS, 100, 1, false, false));
+                }
+                world.spawnParticle(EnumParticleTypes.SMOKE_LARGE, pos.getX() + 0.5, pos.getY() + 0.6, pos.getZ() + 0.5,
+                        60, 1.2, 0.5, 1.2, 0.01);
+                world.spawnParticle(EnumParticleTypes.VILLAGER_HAPPY, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5,
+                        80, 1.4, 0.7, 1.4, 0.0);
+                world.playSound(null, pos, SoundEvents.BLOCK_FIRE_EXTINGUISH, SoundCategory.HOSTILE, 1.2F, 0.6F);
+                break;
+            default:
+                e.addPotionEffect(new PotionEffect(MobEffects.GLOWING, 200, 0, false, false));
+                world.playSound(null, pos, SoundEvents.ENTITY_ELDER_GUARDIAN_CURSE, SoundCategory.HOSTILE, 4F, 1.4F);
+        }
+        String name = kind.name().toLowerCase(java.util.Locale.ROOT);
+        if (e instanceof EntityPlayer) message((EntityPlayer) e, "maniak.msg.trap." + name);
+        for (EntityPlayerMP p : world.getMinecraftServer().getPlayerList().getPlayers()) {
+            if (isManiac(p)) {
+                p.sendMessage(new TextComponentTranslation("maniak.msg.trap.sprung",
+                        new TextComponentTranslation("tile.maniak." + name + "_trap.name"), e.getName()));
+            }
+        }
+        return true;
+    }
+
+    /** Pressing the key pries the jaws of a bear trap open a little sooner. */
+    static void pry(EntityPlayerMP p) {
+        Temp t = temp(p);
+        long now = now(p);
+        if (now >= t.trapUntil || now < t.nextPry) return;
+        t.nextPry = now + 3;
+        t.trapUntil -= 8;
+        t.frozenUntil -= 8;
+        if (now >= t.trapUntil) {
+            p.removePotionEffect(MobEffects.SLOWNESS);
+            message(p, "maniak.msg.trap.free");
+        }
+    }
+
     // ---------------------------------------------------------------- vents
 
     public static void enterVent(EntityPlayerMP p, BlockPos pos) {
@@ -744,6 +829,7 @@ public class GameEvents {
         }
         for (EntityBot bot : bots(server)) tickBot(bot, global);
         Capture.tick(server);
+        Round.tick(server);
     }
 
     private static void tickBot(EntityBot bot, ManiakData global) {
@@ -782,6 +868,11 @@ public class GameEvents {
             speed += 0.45;
             tickSaw(p);
         }
+        // the saw has run: hit something, timed out or was knocked out of the hands
+        if (t.sawing && now >= t.sawUntil) {
+            t.sawing = false;
+            reloadSaw(p);
+        }
         if (playing) {
             speed = 0.02 * rec.upgrades[2];
             if (rec.lives == 2) speed -= 0.15;
@@ -816,10 +907,16 @@ public class GameEvents {
         if (!data.allDone() || data.gates.isEmpty()) return;
         BlockPos at = new BlockPos(p.posX, p.posY + 0.5, p.posZ);
         if (!data.gates.contains(at)) return;
+        crawling.remove(p.getUniqueID());
+        if (Round.active()) Round.escaped(p);
+        else escapeOutsideRound(p);
+    }
+
+    /** Without a round from the lobby escaping works as it always did. */
+    static void escapeOutsideRound(EntityPlayerMP p) {
         Scoreboard board = p.world.getScoreboard();
         board.getOrCreateScore(p.getName(), wins(board)).increaseScore(1);
         board.addPlayerToTeam(p.getName(), WINNERS);
-        crawling.remove(p.getUniqueID());
         for (EntityPlayerMP other : p.mcServer.getPlayerList().getPlayers()) {
             other.sendMessage(new TextComponentTranslation("maniak.msg.escaped", p.getName()));
         }
@@ -835,7 +932,8 @@ public class GameEvents {
         p.dismountRidingEntity();
         crawling.remove(p.getUniqueID());
         p.inventory.dropAllItems();
-        if (ManiakConfig.spectatorOnDeath) p.setGameType(GameType.SPECTATOR);
+        if (Round.active()) Round.died(p);
+        else if (ManiakConfig.spectatorOnDeath) p.setGameType(GameType.SPECTATOR);
     }
 
     // ---------------------------------------------------------------- events
@@ -850,8 +948,17 @@ public class GameEvents {
         // survivors lose hearts, not health, and only to the maniac
         Entity source = e.getSource().getImmediateSource();
         if (!playing || !(source instanceof EntityPlayer) || !isManiac((EntityPlayer) source) || victim.isRiding()) return;
-        if (!isWeapon(((EntityPlayer) source).getHeldItemMainhand().getItem())) return;
-        if (victim.world.getTotalWorldTime() >= temp((EntityPlayer) source).frozenUntil) wound(victim);
+        EntityPlayerMP attacker = (EntityPlayerMP) source;
+        Item weapon = attacker.getHeldItemMainhand().getItem();
+        if (!isWeapon(weapon) || victim.world.getTotalWorldTime() < temp(attacker).frozenUntil) return;
+        if (weapon == ManiakMod.chainsaw) {
+            // an empty saw is just a lump of metal until it has been reloaded
+            if (attacker.getCooldownTracker().hasCooldown(weapon)) return;
+            temp(attacker).sawUntil = 0;
+            temp(attacker).sawing = false;
+            reloadSaw(attacker);
+        }
+        wound(victim);
     }
 
     /** Shift + hold right click lifts a downed survivor; bandages and medkits also work on others. */
@@ -914,7 +1021,8 @@ public class GameEvents {
 
     private static boolean isManiacTool(Item item) {
         return item == ManiakMod.phase || item == ManiakMod.scream || item == ManiakMod.reaper
-                || item == ManiakMod.cleaver || item == ManiakMod.chainsaw || item == ManiakMod.sack;
+                || item == ManiakMod.cleaver || item == ManiakMod.chainsaw || item == ManiakMod.sack
+                || item instanceof ItemTrap;
     }
 
     /** The maniac cannot throw away abilities or weapons (creative can). */
@@ -996,6 +1104,7 @@ public class GameEvents {
         rec.lives = 0;
         rec.downTicks = 0;
         data.markDirty();
+        Round.died(p);
     }
 
     @SubscribeEvent
@@ -1023,7 +1132,7 @@ public class GameEvents {
         return item.getRegistryName() != null && item.getRegistryName().getResourceDomain().equals(ManiakMod.ID)
                 && item != ManiakMod.panel && item != ManiakMod.wrench && item != ManiakMod.gatePlacer && item != ManiakMod.phase
                 && item != ManiakMod.scream && item != ManiakMod.chainsaw && item != ManiakMod.sack && item != ManiakMod.cleaver && item != ManiakMod.reaper && item != ManiakMod.horns && item != ManiakMod.mask
-                && item != ManiakMod.backpack && item != ManiakMod.headlamp && !(item instanceof net.minecraft.item.ItemBlock);
+                && item != ManiakMod.backpack && item != ManiakMod.headlamp && !(item instanceof ItemTrap) && !(item instanceof net.minecraft.item.ItemBlock);
     }
 
     /** Everyone alive again with full hearts and knockdown chances. */
@@ -1061,6 +1170,53 @@ public class GameEvents {
         }
     }
 
+    /** The code typed into a radio next to the player. */
+    public static void radio(EntityPlayerMP p, int typed) {
+        if (isManiac(p) || p.isSpectator() || isDowned(p)) return;
+        ManiakData data = ManiakData.get(p.world);
+        BlockPos radio = null;
+        for (BlockPos pos : data.radios) {
+            if (p.getDistanceSqToCenter(pos) < 36) radio = pos;
+        }
+        Temp t = temp(p);
+        long now = p.world.getTotalWorldTime();
+        if (radio == null) return;
+        if (!data.machines.isEmpty() && !data.allDone()) {
+            message(p, "maniak.msg.radio.locked");
+        } else if (EntityHeli.find(p.world) != null) {
+            message(p, "maniak.msg.radio.coming");
+        } else if (now < t.nextAttack) {
+            message(p, "maniak.msg.radio.wait");
+        } else if (typed != data.code) {
+            t.nextAttack = now + 100;
+            message(p, "maniak.msg.radio.wrong");
+            p.world.playSound(null, radio, SoundEvents.BLOCK_NOTE_BASS, SoundCategory.BLOCKS, 1F, 0.5F);
+        } else {
+            BlockPos pad = radio.offset(EnumFacing.SOUTH, 6);
+            double best = Double.MAX_VALUE;
+            for (BlockPos pos : data.helipads) {
+                if (pos.distanceSq(radio) < best) {
+                    best = pos.distanceSq(radio);
+                    pad = pos;
+                }
+            }
+            EntityHeli.call(p.world, pad);
+            p.world.playSound(null, radio, SoundEvents.BLOCK_NOTE_PLING, SoundCategory.BLOCKS, 2F, 1.5F);
+            for (EntityPlayerMP other : p.mcServer.getPlayerList().getPlayers()) {
+                other.sendMessage(new TextComponentTranslation("maniak.msg.radio.called", p.getName()));
+            }
+        }
+    }
+
+    public static void skin(EntityPlayerMP p) {
+        if (!isManiac(p) && !p.isCreative()) return;
+        ManiakData data = ManiakData.global();
+        ManiakData.Rec rec = data.rec(p.getUniqueID());
+        rec.skin = (rec.skin + 1) % 2;
+        data.markDirty();
+        message(p, "maniak.msg.skin." + rec.skin);
+    }
+
     public static void reset(EntityPlayerMP sender) {
         reset(sender.mcServer);
     }
@@ -1088,6 +1244,7 @@ public class GameEvents {
         for (EntityPlayerMP p : survivors) board.addPlayerToTeam(p.getName(), SURVIVOR);
         for (EntityPlayerMP p : server.getPlayerList().getPlayers()) {
             if (p.dimension != 0) p.changeDimension(0);
+            if (p.isSpectator()) p.setSpectatingEntity(p);
             p.setGameType(GameType.SURVIVAL);
         }
         reset(server);
@@ -1100,11 +1257,21 @@ public class GameEvents {
             }
         }
         maniac = server.getPlayerList().getPlayerByUsername(maniacName);
-        for (Item tool : new Item[]{ManiakMod.cleaver, ManiakMod.chainsaw, ManiakMod.sack, ManiakMod.scream, ManiakMod.phase}) {
-            if (!maniac.inventory.hasItemStack(new ItemStack(tool))) {
+        List<EntityPlayerMP> alive = new ArrayList<EntityPlayerMP>();
+        for (EntityPlayerMP p : survivors) alive.add(server.getPlayerList().getPlayerByUsername(p.getName()));
+        for (EntityPlayerMP p : server.getPlayerList().getPlayers()) {
+            p.inventory.clear();
+        }
+        if (data.kit.isEmpty()) {
+            for (Item tool : new Item[]{ManiakMod.cleaver, ManiakMod.chainsaw, ManiakMod.sack, ManiakMod.scream,
+                    ManiakMod.phase, ManiakMod.bearTrap, ManiakMod.netTrap, ManiakMod.gasTrap, ManiakMod.alarmTrap}) {
                 maniac.inventory.addItemStackToInventory(new ItemStack(tool));
             }
+        } else {
+            for (ItemStack stack : data.kit) maniac.inventory.addItemStackToInventory(stack.copy());
         }
+        for (EntityPlayerMP p : server.getPlayerList().getPlayers()) p.inventoryContainer.detectAndSendChanges();
+        Round.start(maniac, alive);
         data.tasks = true;
         data.markDirty();
         for (EntityPlayerMP p : server.getPlayerList().getPlayers()) {
@@ -1127,12 +1294,19 @@ public class GameEvents {
         temps.clear();
         crawling.clear();
         Capture.clear();
+        BlockTrap.clear(server);
         reviveAll(server);
         for (EntityPlayerMP p : server.getPlayerList().getPlayers()) {
             p.dismountRidingEntity();
             p.getCooldownTracker().removeCooldown(ManiakMod.phase);
             p.getCooldownTracker().removeCooldown(ManiakMod.scream);
             p.getCooldownTracker().removeCooldown(ManiakMod.reaper);
+            p.getCooldownTracker().removeCooldown(ManiakMod.chainsaw);
+            temp(p).sawUntil = 0;
+            temp(p).sawing = false;
+            for (Item trap : new Item[]{ManiakMod.bearTrap, ManiakMod.netTrap, ManiakMod.gasTrap, ManiakMod.alarmTrap}) {
+                p.getCooldownTracker().removeCooldown(trap);
+            }
             p.removePotionEffect(MobEffects.BLINDNESS);
             p.removePotionEffect(MobEffects.GLOWING);
             if (!p.isCreative()) {
@@ -1156,6 +1330,7 @@ public class GameEvents {
                     world.setBlockState(e.getKey(), state.withProperty(BlockMachine.DONE, false), 3);
                 }
             }
+            data.code = 1000 + random.nextInt(9000);
             data.markDirty();
             updateBlocks(world, data);
             refreshLoot(world, data);
@@ -1255,6 +1430,13 @@ public class GameEvents {
         s.hookSeconds = Capture.hookSeconds(to);
         s.frozen = now < t.frozenUntil || Capture.state(to) == Capture.SACK || Capture.state(to) == Capture.HOOK;
         s.tasks = global.tasks;
+        ManiakData here = ManiakData.get(to.world);
+        s.code = here.machines.isEmpty() || here.allDone() ? here.code : -1;
+        EntityHeli heli = EntityHeli.find(to.world);
+        if (heli != null) {
+            s.heliPhase = heli.phase();
+            s.heliSeconds = heli.countdown();
+        }
         s.owned = mine.owned.clone();
         s.balance = Shop.balance(to);
         s.myWins = Shop.winCount(to);
@@ -1273,6 +1455,7 @@ public class GameEvents {
             entry.downed = rec.downTicks > 0 && entry.capture == Capture.FREE;
             entry.crawl = crawling.contains(p.getUniqueID());
             entry.worn = rec.worn.clone();
+            entry.skin = rec.skin;
             entry.morphed = p instanceof EntityPlayer && Morphs.isMorphed((EntityPlayer) p);
             s.players.add(entry);
         }

@@ -19,6 +19,9 @@ public class CommonProxy {
         return null;
     }
 
+    public void openRadio() {
+    }
+
     public void openPanel() {
     }
 
