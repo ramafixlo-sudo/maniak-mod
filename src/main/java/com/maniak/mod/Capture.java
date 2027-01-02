@@ -63,7 +63,7 @@ public class Capture {
     }
 
     /** The maniac puts the wounded survivor into the sack. */
-    public static void grab(EntityPlayerMP maniac, EntityLivingBase victim) {
+    public static void grab(EntityLivingBase maniac, EntityLivingBase victim) {
         if (!GameEvents.isManiac(maniac) || GameEvents.isManiac(victim) || carried(maniac) != null
                 || held.containsKey(victim.getUniqueID()) || maniac.getDistanceSq(victim) > 16) return;
         if (!GameEvents.isDowned(victim)) {
@@ -93,7 +93,7 @@ public class Capture {
         else say(maniac, "maniak.msg.notdowned");
     }
 
-    public static void hang(EntityPlayerMP maniac, BlockPos pos) {
+    public static void hang(EntityLivingBase maniac, BlockPos pos) {
         Held h = carried(maniac);
         if (h == null) return;
         for (Held other : held.values()) {
@@ -104,7 +104,7 @@ public class Capture {
         h.ticks = ManiakConfig.hookSeconds * 20;
         place(h, pos.getX() + 0.5, pos.getY() + 0.45, pos.getZ() + 0.5);
         maniac.world.playSound(null, pos, SoundEvents.BLOCK_ANVIL_LAND, SoundCategory.HOSTILE, 0.8F, 0.7F);
-        for (EntityPlayerMP p : maniac.mcServer.getPlayerList().getPlayers()) {
+        for (EntityPlayerMP p : maniac.getServer().getPlayerList().getPlayers()) {
             say(p, "maniak.msg.hooked", h.victim.getName());
         }
     }
@@ -145,7 +145,7 @@ public class Capture {
     }
 
     /** A press of the escape key by a captured survivor. */
-    public static void escape(EntityPlayerMP p) {
+    public static void escape(EntityLivingBase p) {
         Held h = held.get(p.getUniqueID());
         if (h == null) return;
         long now = p.world.getTotalWorldTime();
@@ -156,7 +156,7 @@ public class Capture {
                 say(p, "maniak.msg.struggle", h.struggles * 100 / STRUGGLES);
                 return;
             }
-            EntityPlayerMP maniac = p.mcServer.getPlayerList().getPlayerByUUID(h.carrier);
+            EntityLivingBase maniac = carrier(p.getServer(), h.carrier);
             if (maniac != null) GameEvents.freeze(maniac, 50);
         } else {
             if (now < h.nextTry || h.tries >= HOOK_TRIES) return;
@@ -173,6 +173,14 @@ public class Capture {
         say(p, "maniak.msg.escapedhook");
     }
 
+    /** The maniac may be a player or a bot. */
+    private static EntityLivingBase carrier(MinecraftServer server, UUID id) {
+        EntityPlayerMP player = server.getPlayerList().getPlayerByUUID(id);
+        if (player != null) return player;
+        Entity e = server.getEntityFromUuid(id);
+        return e instanceof EntityBot ? (EntityBot) e : null;
+    }
+
     public static void tick(MinecraftServer server) {
         for (Held h : new ArrayList<Held>(held.values())) {
             EntityLivingBase v = h.victim;
@@ -182,7 +190,7 @@ public class Capture {
                 continue;
             }
             if (h.carrier != null) {
-                EntityPlayerMP maniac = server.getPlayerList().getPlayerByUUID(h.carrier);
+                EntityLivingBase maniac = carrier(server, h.carrier);
                 if (maniac == null || maniac.isDead || maniac.world != v.world || !GameEvents.isManiac(maniac)) {
                     release(v);
                     continue;

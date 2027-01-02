@@ -50,13 +50,20 @@ public class BlockReader extends Block {
         if (player.getHeldItem(hand).getItem() != ManiakMod.keycard) {
             player.sendStatusMessage(new TextComponentTranslation("maniak.msg.needcard"), true);
             world.playSound(null, pos, SoundEvents.BLOCK_NOTE_BASS, SoundCategory.BLOCKS, 1F, 0.6F);
-        } else if (!ManiakData.get(world).machines.isEmpty() && !ManiakData.get(world).allDone()) {
+        } else if (!swipe(world, pos) && !state.getValue(ON)) {
             player.sendStatusMessage(new TextComponentTranslation("maniak.msg.radio.locked"), true);
-        } else if (!state.getValue(ON)) {
-            set(world, pos, true);
-            world.scheduleUpdate(pos, this, 100);
-            world.playSound(null, pos, SoundEvents.BLOCK_NOTE_PLING, SoundCategory.BLOCKS, 1F, 1.6F);
         }
+        return true;
+    }
+
+    /** A valid card was shown: five seconds of redstone, once every task is done. */
+    public boolean swipe(World world, BlockPos pos) {
+        IBlockState state = world.getBlockState(pos);
+        ManiakData data = ManiakData.get(world);
+        if (state.getBlock() != this || state.getValue(ON) || !data.machines.isEmpty() && !data.allDone()) return false;
+        set(world, pos, true);
+        world.scheduleUpdate(pos, this, 100);
+        world.playSound(null, pos, SoundEvents.BLOCK_NOTE_PLING, SoundCategory.BLOCKS, 1F, 1.6F);
         return true;
     }
 

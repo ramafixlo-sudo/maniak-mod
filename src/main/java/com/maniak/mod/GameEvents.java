@@ -103,7 +103,7 @@ public class GameEvents {
     }
 
     /** A survivor (player or bot) who is currently subject to the game rules. */
-    private static boolean isPlaying(EntityLivingBase e) {
+    static boolean isPlaying(EntityLivingBase e) {
         if (!inTeam(e, SURVIVOR)) return false;
         if (e instanceof EntityBot) return true;
         return e instanceof EntityPlayer && !((EntityPlayer) e).isCreative() && !((EntityPlayer) e).isSpectator();
@@ -271,7 +271,7 @@ public class GameEvents {
         data.markDirty();
     }
 
-    private static void finish(WorldServer world, ManiakData data, BlockPos pos) {
+    static void finish(WorldServer world, ManiakData data, BlockPos pos) {
         IBlockState state = world.getBlockState(pos);
         if (state.getBlock() instanceof BlockMachine) {
             world.setBlockState(pos, state.withProperty(BlockMachine.DONE, true), 3);
@@ -394,7 +394,7 @@ public class GameEvents {
         return false;
     }
 
-    private static void blind(EntityLivingBase e) {
+    static void blind(EntityLivingBase e) {
         e.addPotionEffect(new PotionEffect(MobEffects.BLINDNESS, 120, 0, false, false));
         e.addPotionEffect(new PotionEffect(MobEffects.SLOWNESS, 120, 2, false, false));
         temp(e).sawUntil = 0;
@@ -405,94 +405,53 @@ public class GameEvents {
         }
     }
 
-    private static EntityLivingBase nearest(EntityBot bot, double range, boolean maniac) {
-        EntityLivingBase best = null;
-        for (EntityLivingBase e : bot.world.getEntitiesWithinAABB(EntityLivingBase.class,
-                bot.getEntityBoundingBox().grow(range))) {
-            boolean counts = maniac ? isManiac(e) : (e instanceof EntityPlayer && !((EntityPlayer) e).isCreative()
-                    || e instanceof EntityBot);
-            if (e != bot && counts && (best == null || bot.getDistanceSq(e) < bot.getDistanceSq(best))) best = e;
-        }
-        if (best != null) bot.faceEntity(best, 360, 90);
-        return best;
+    static boolean isFrozen(EntityLivingBase e) {
+        return now(e) < temp(e).frozenUntil;
     }
 
-    /** A bot tries an item it was given. Returns true if one piece was used up. */
-    static boolean botUse(EntityBot bot, ItemStack stack) {
-        Item item = stack.getItem();
+    /** What the shocker does to the maniac. */
+    static void stun(EntityLivingBase victim) {
+        int ticks = ManiakConfig.stunSeconds * 20;
+        victim.addPotionEffect(new PotionEffect(MobEffects.BLINDNESS, ticks, 0, false, false));
+        freeze(victim, ticks);
+        Capture.drop(victim);
+        electrocute(victim, ticks);
+        if (victim instanceof EntityPlayer) message((EntityPlayer) victim, "maniak.msg.stunned");
+        victim.world.playSound(null, victim.getPosition(), SoundEvents.ENTITY_LIGHTNING_IMPACT, SoundCategory.PLAYERS, 0.8F, 1.6F);
+    }
+
+    static void ghost(EntityLivingBase user, EntityLivingBase target) {
+        user.world.playSound(null, user.getPosition(), SoundEvents.ENTITY_VEX_CHARGE, SoundCategory.HOSTILE, 1F, 0.6F);
+        effectToAll(user.getServer(), new PacketEffect(PacketEffect.GHOST, 0, target.posX, target.posY, target.posZ));
+        wound(target);
+    }
+
+    /** The chainsaw takes every heart at once. */
+    static void sawHit(EntityLivingBase target) {
+        ManiakData.global().rec(target.getUniqueID()).lives = 1;
+        temp(target).woundSafeUntil = 0;
+        wound(target);
+    }
+
+    /** One call per tick while somebody helps a downed survivor up. Returns the progress in percent. */
+    static int lift(EntityLivingBase helper, EntityLivingBase target) {
         ManiakData data = ManiakData.global();
-        ManiakData.Rec rec = data.rec(bot.getUniqueID());
-        if (item instanceof ItemUse) {
-            ItemUse.Kind kind = ((ItemUse) item).kind;
-            EntityLivingBase target;
-            switch (kind) {
-                case BANDAGE:
-                case MEDKIT:
-                    if (rec.lives >= ManiakConfig.lives) return false;
-                    rec.lives = Math.min(ManiakConfig.lives, rec.lives + (kind == ItemUse.Kind.MEDKIT ? 2 : 1));
-                    data.markDirty();
-                    return true;
-                case PEPPER:
-                    target = nearest(bot, 5, true);
-                    if (target == null) return false;
-                    blind(target);
-                    return true;
-                case CROSS:
-                    target = nearest(bot, 5, true);
-                    return target != null && exorcise(bot, target);
-                case REAPER:
-                case CHAINSAW:
-                    target = nearest(bot, 3, false);
-                    if (target != null) wound(target);
-                    return false;
-                case HORNS:
-                case MASK:
-                case BACKPACK:
-                case HEADLAMP:
-                    int id = kind.ordinal() - ItemUse.Kind.HORNS.ordinal();
-                    rec.worn[Cosmetics.ALL.get(id).slot] = id + 1;
-                    data.markDirty();
-                    return true;
-                default:
-                    return false;
-            }
+        ManiakData.Rec rec = data.rec(target.getUniqueID());
+        if (rec.dead || rec.downTicks == 0) return 0;
+        Temp t = temp(target);
+        long now = target.world.getTotalWorldTime();
+        t.revive += Math.max(0, Math.min(4, now - t.lastRevive));
+        t.lastRevive = now;
+        double need = ManiakConfig.reviveSeconds * 20 / (1 + 0.15 * data.rec(helper.getUniqueID()).upgrades[0]);
+        int percent = (int) Math.min(100, t.revive * 100 / need);
+        if (t.revive >= need) {
+            rec.downTicks = 0;
+            rec.lives = 1;
+            data.markDirty();
+            t.revive = 0;
+            Capture.release(target);
         }
-        if (item == ManiakMod.cleaver) {
-            EntityLivingBase target = nearest(bot, 3, false);
-            if (target != null) wound(target);
-            return false;
-        }
-        if (item == ManiakMod.stunner && stack.getMetadata() == 0) {
-            EntityLivingBase target = nearest(bot, 4, true);
-            if (target == null) return false;
-            int time = ManiakConfig.stunSeconds * 20;
-            target.addPotionEffect(new PotionEffect(MobEffects.BLINDNESS, time, 0, false, false));
-            freeze(target, time);
-            Capture.drop(target);
-            electrocute(target, time);
-            stack.setItemDamage(1);
-            return false;
-        }
-        if (item == ManiakMod.canister || item == ManiakMod.toolbox || item == ManiakMod.hackchip) {
-            ManiakData world = ManiakData.get(bot.world);
-            for (Map.Entry<BlockPos, ManiakData.Machine> e : world.machines.entrySet()) {
-                ManiakData.Machine m = e.getValue();
-                if (m.done() || bot.getDistanceSqToCenter(e.getKey()) > 16
-                        || m.computer != (item == ManiakMod.hackchip)) continue;
-                if (item == ManiakMod.canister) {
-                    if (m.fuel >= ManiakConfig.generatorFuelNeeded) continue;
-                    m.fuel = Math.min(ManiakConfig.generatorFuelNeeded, m.fuel + ItemCanister.fuel(stack));
-                } else {
-                    // a quarter of the job at once
-                    m.progress = Math.min(m.need(), m.progress + m.need() / 4.0);
-                    m.solved = Math.min(3, m.solved + 1);
-                }
-                world.markDirty();
-                if (m.done()) finish((WorldServer) bot.world, world, e.getKey());
-                return true;
-            }
-        }
-        return false;
+        return percent;
     }
 
     /** Back on their feet with one heart. */
@@ -518,10 +477,7 @@ public class GameEvents {
         if (ticks % 2 == 0) p.swingArm(EnumHand.MAIN_HAND);
         EntityLivingBase target = inFront(p, 2.5);
         if (target == null) return;
-        // the chainsaw takes every heart at once
-        ManiakData.global().rec(target.getUniqueID()).lives = 1;
-        temp(target).woundSafeUntil = 0;
-        wound(target);
+        sawHit(target);
         t.sawUntil = 0;
     }
 
@@ -542,6 +498,14 @@ public class GameEvents {
 
     /** Jumps through the wall in front to the first free spot behind it. Never consumes the item. */
     private static boolean phase(EntityPlayerMP p) {
+        if (!jumpThroughWall(p)) {
+            p.getCooldownTracker().removeCooldown(ManiakMod.phase);
+            message(p, "maniak.msg.nowall");
+        }
+        return false;
+    }
+
+    static boolean jumpThroughWall(EntityLivingBase p) {
         Vec3d look = p.getLookVec();
         Vec3d dir = new Vec3d(look.x, 0, look.z).normalize();
         boolean wall = false;
@@ -553,17 +517,20 @@ public class GameEvents {
             } else if (wall) {
                 p.setPositionAndUpdate(p.posX + dir.x * d, p.posY + 0.05, p.posZ + dir.z * d);
                 p.world.playSound(null, p.getPosition(), SoundEvents.ENTITY_ENDERMEN_TELEPORT, SoundCategory.HOSTILE, 1F, 0.5F);
-                return false;
+                return true;
             }
         }
-        p.getCooldownTracker().removeCooldown(ManiakMod.phase);
-        message(p, "maniak.msg.nowall");
         return false;
     }
 
     private static boolean scream(EntityPlayerMP p, ItemUse item) {
-        if (!ability(p, item, ManiakConfig.screamCooldownSeconds)) return false;
-        for (EntityLivingBase other : everyone(p.mcServer)) {
+        if (ability(p, item, ManiakConfig.screamCooldownSeconds)) roar(p.mcServer);
+        return false;
+    }
+
+    /** Every survivor lights up and hears it. */
+    static void roar(MinecraftServer server) {
+        for (EntityLivingBase other : everyone(server)) {
             if (!isPlaying(other)) continue;
             other.addPotionEffect(new PotionEffect(MobEffects.GLOWING, 100, 0, false, false));
             other.world.playSound(null, other.getPosition(), SoundEvents.ENTITY_GHAST_SCREAM, SoundCategory.HOSTILE, 1F, 0.6F);
@@ -571,7 +538,6 @@ public class GameEvents {
                 ManiakMod.net.sendTo(new PacketEffect(PacketEffect.SCREAM, 0, 0, 0, 0), (EntityPlayerMP) other);
             }
         }
-        return false;
     }
 
     /** Cross hit: chains drag the maniac down, then he rises at his spawn. */
@@ -621,9 +587,7 @@ public class GameEvents {
         }
         if (!ability(p, item, ManiakConfig.reaperCooldownSeconds)) return;
         p.swingArm(EnumHand.MAIN_HAND);
-        p.world.playSound(null, p.getPosition(), SoundEvents.ENTITY_VEX_CHARGE, SoundCategory.HOSTILE, 1F, 0.6F);
-        effectToAll(p.mcServer, new PacketEffect(PacketEffect.GHOST, 0, target.posX, target.posY, target.posZ));
-        wound(target);
+        ghost(p, target);
     }
 
     /** Nearest standing survivor the player is looking at. */
@@ -666,7 +630,7 @@ public class GameEvents {
         if (target != null) wound(target);
     }
 
-    private static void wound(EntityLivingBase victim) {
+    static void wound(EntityLivingBase victim) {
         long now = victim.world.getTotalWorldTime();
         Temp t = temp(victim);
         if (now < t.woundSafeUntil) return;
@@ -747,7 +711,7 @@ public class GameEvents {
     }
 
     /** Pressing the key pries the jaws of a bear trap open a little sooner. */
-    static void pry(EntityPlayerMP p) {
+    static void pry(EntityLivingBase p) {
         Temp t = temp(p);
         long now = now(p);
         if (now >= t.trapUntil || now < t.nextPry) return;
@@ -756,7 +720,7 @@ public class GameEvents {
         t.frozenUntil -= 8;
         if (now >= t.trapUntil) {
             p.removePotionEffect(MobEffects.SLOWNESS);
-            message(p, "maniak.msg.trap.free");
+            if (p instanceof EntityPlayer) message((EntityPlayer) p, "maniak.msg.trap.free");
         }
     }
 
@@ -987,19 +951,7 @@ public class GameEvents {
             return;
         }
         if (!helper.isSneaking()) return;
-        Temp t = temp(target);
-        long now = target.world.getTotalWorldTime();
-        t.revive += Math.max(0, Math.min(4, now - t.lastRevive));
-        t.lastRevive = now;
-        double need = ManiakConfig.reviveSeconds * 20 / (1 + 0.15 * data.rec(helper.getUniqueID()).upgrades[0]);
-        message(helper, "maniak.msg.reviving", (int) Math.min(100, t.revive * 100 / need));
-        if (t.revive >= need) {
-            rec.downTicks = 0;
-            rec.lives = 1;
-            data.markDirty();
-            t.revive = 0;
-            Capture.release(target);
-        }
+        message(helper, "maniak.msg.reviving", lift(helper, target));
     }
 
     /** Downed players cannot interact with anything. */
@@ -1019,7 +971,7 @@ public class GameEvents {
         return item == ManiakMod.cleaver || item == ManiakMod.reaper || item == ManiakMod.chainsaw;
     }
 
-    private static boolean isManiacTool(Item item) {
+    static boolean isManiacTool(Item item) {
         return item == ManiakMod.phase || item == ManiakMod.scream || item == ManiakMod.reaper
                 || item == ManiakMod.cleaver || item == ManiakMod.chainsaw || item == ManiakMod.sack
                 || item instanceof ItemTrap;

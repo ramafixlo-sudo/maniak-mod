@@ -41,7 +41,7 @@ public class GuiBot extends GuiContainer {
     @Override
     protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
         for (int i = 0; i < EntityBot.SLOTS; i++) {
-            if (bot.timers[i] <= 0) continue;
+            if (bot.timers[i] == 0) continue;
             String left = Integer.toString((EntityBot.DELAY - bot.timers[i] + 19) / 20);
             fontRenderer.drawStringWithShadow(left, 8 + i * 18 + 8 - fontRenderer.getStringWidth(left) / 2, 60, 0xFFD040);
         }

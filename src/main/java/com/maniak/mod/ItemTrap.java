@@ -35,7 +35,14 @@ public class ItemTrap extends Item {
             player.sendStatusMessage(new TextComponentTranslation("maniak.msg.maniaconly"), true);
             return EnumActionResult.FAIL;
         }
-        if (player.getCooldownTracker().hasCooldown(this)) return EnumActionResult.FAIL;
+        if (player.getCooldownTracker().hasCooldown(this) || !place(world, at)) return EnumActionResult.FAIL;
+        player.getCooldownTracker().setCooldown(this, ManiakConfig.trapCooldownSeconds * 20);
+        return EnumActionResult.SUCCESS;
+    }
+
+    /** Lays the trap on a free spot with something solid under it; the oldest one goes when there are too many. */
+    boolean place(World world, BlockPos at) {
+        if (!world.isAirBlock(at) || !world.getBlockState(at.down()).isSideSolid(world, at.down(), EnumFacing.UP)) return false;
         ManiakData data = ManiakData.get(world);
         List<BlockPos> same = new ArrayList<BlockPos>();
         for (BlockPos other : data.traps) {
@@ -44,7 +51,6 @@ public class ItemTrap extends Item {
         while (same.size() >= ManiakConfig.trapLimit) world.setBlockToAir(same.remove(0));
         world.setBlockState(at, trap.getDefaultState(), 3);
         world.playSound(null, at, SoundEvents.BLOCK_IRON_TRAPDOOR_CLOSE, SoundCategory.BLOCKS, 0.8F, 0.7F);
-        player.getCooldownTracker().setCooldown(this, ManiakConfig.trapCooldownSeconds * 20);
-        return EnumActionResult.SUCCESS;
+        return true;
     }
 }

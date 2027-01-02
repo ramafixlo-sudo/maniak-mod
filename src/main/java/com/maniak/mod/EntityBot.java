@@ -1,6 +1,7 @@
 package com.maniak.mod;
 
 import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.inventory.InventoryBasic;
@@ -16,6 +17,10 @@ public class EntityBot extends EntityLiving {
     public final InventoryBasic items = new InventoryBasic("bot", false, SLOTS);
     /** Ticks each slot has held its item. */
     public final int[] timers = new int[SLOTS];
+    /** Set by BotBrain: this tick's walk is taken, the saw is running, the bot became the maniac. */
+    boolean walking, turned;
+    int sawTicks;
+    ItemStack inHand = ItemStack.EMPTY;
 
     public EntityBot(World world) {
         super(world);
@@ -37,23 +42,34 @@ public class EntityBot extends EntityLiving {
     }
 
     @Override
+    protected void applyEntityAttributes() {
+        super.applyEntityAttributes();
+        getEntityAttribute(SharedMonsterAttributes.MOVEMENT_SPEED).setBaseValue(0.28);
+        getEntityAttribute(SharedMonsterAttributes.FOLLOW_RANGE).setBaseValue(32);
+    }
+
+    @Override
     public void onLivingUpdate() {
         super.onLivingUpdate();
-        if (world.isRemote || GameEvents.isDowned(this)) return;
-        ItemStack shown = ItemStack.EMPTY;
+        if (world.isRemote) return;
+        if (GameEvents.isDowned(this)) {
+            getNavigator().clearPath();
+            sawTicks = 0;
+            // struggle out of the sack or off the hook like a player mashing the key
+            if (ticksExisted % 20 == 0) Capture.escape(this);
+            return;
+        }
+        BotBrain.tick(this);
+        // show the saw while it runs, else the last thing used, else the first thing carried
+        ItemStack shown = sawTicks > 0 ? new ItemStack(ManiakMod.chainsaw) : inHand;
+        boolean kept = false;
+        ItemStack first = ItemStack.EMPTY;
         for (int i = 0; i < SLOTS; i++) {
             ItemStack stack = items.getStackInSlot(i);
-            if (stack.isEmpty()) {
-                timers[i] = 0;
-                continue;
-            }
-            if (shown.isEmpty()) shown = stack;
-            if (++timers[i] >= DELAY) {
-                timers[i] = 0;
-                if (GameEvents.botUse(this, stack)) stack.shrink(1);
-                swingArm(EnumHand.MAIN_HAND);
-            }
+            if (first.isEmpty()) first = stack;
+            kept |= !stack.isEmpty() && stack.getItem() == shown.getItem();
         }
+        if (!kept) shown = first;
         if (!ItemStack.areItemStacksEqual(getHeldItemMainhand(), shown)) {
             setItemStackToSlot(EntityEquipmentSlot.MAINHAND, shown.copy());
         }
@@ -65,11 +81,13 @@ public class EntityBot extends EntityLiving {
         NBTTagList list = new NBTTagList();
         for (int i = 0; i < SLOTS; i++) list.appendTag(items.getStackInSlot(i).writeToNBT(new NBTTagCompound()));
         tag.setTag("botItems", list);
+        tag.setBoolean("botTurned", turned);
     }
 
     @Override
     public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
+        turned = tag.getBoolean("botTurned");
         NBTTagList list = tag.getTagList("botItems", 10);
         for (int i = 0; i < SLOTS && i < list.tagCount(); i++) {
             items.setInventorySlotContents(i, new ItemStack(list.getCompoundTagAt(i)));

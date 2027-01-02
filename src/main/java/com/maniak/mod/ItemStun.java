@@ -2,13 +2,9 @@ package com.maniak.mod;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.util.SoundCategory;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.init.MobEffects;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.text.TextComponentTranslation;
 
 /** One hit, then the battery is dead (metadata 1) and it can only be thrown away. */
@@ -32,15 +28,7 @@ public class ItemStun extends Item {
             player.sendStatusMessage(new TextComponentTranslation("maniak.msg.battery"), true);
             return true;
         }
-        int ticks = ManiakConfig.stunSeconds * 20;
-        victim.addPotionEffect(new PotionEffect(MobEffects.BLINDNESS, ticks, 0, false, false));
-        GameEvents.freeze(victim, ticks);
-        Capture.drop(victim);
-        GameEvents.electrocute(victim, ticks);
-        if (victim instanceof EntityPlayer) {
-            ((EntityPlayer) victim).sendStatusMessage(new TextComponentTranslation("maniak.msg.stunned"), true);
-        }
-        player.world.playSound(null, victim.getPosition(), SoundEvents.ENTITY_LIGHTNING_IMPACT, SoundCategory.PLAYERS, 0.8F, 1.6F);
+        GameEvents.stun(victim);
         stack.setItemDamage(1);
         return true;
     }
